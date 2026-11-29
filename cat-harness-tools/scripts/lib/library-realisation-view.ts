@@ -1,0 +1,135 @@
+/**
+ * How a page shows a library entry's statements beside their realisations —
+ * the source's statement (L1), its precise reading in words (L2) and its
+ * executable form (L3), with the folio blocks that use each form.
+ *
+ * @module scripts/lib/library-realisation-view
+ *
+ * Owner, 2026-11-28: *"when viewing library/ should be able to see KG lean
+ * from papers ingested. those should link to folio/ papers"*, and *"when
+ * looking a biblio index should also show lean and snapshot (fair use) of
+ * paper result and its computable (lean) format. same general process [as]
+ * who smart guidelines and figure of decision tree in L1 to DMN in L2"*.
+ *
+ * The data is `library-realisation/v1`
+ * (`schemas/library/library-realisation.ts`). This file names no content
+ * type: a Lean declaration and a decision table are drawn by the same code.
+ *
+ * ## Why a string of browser code
+ *
+ * As `library-withheld-view.ts`: the library viewer's entry page and the
+ * bibliography page both run it inline, and a unit test evaluates the SAME
+ * text rather than a re-typed copy. It needs `esc` from the page.
+ *
+ * ## Three outcomes, never two
+ *
+ * The file loads and lists statements; the file is ABSENT (404), which means
+ * no statement of the entry has been realised yet and draws nothing; or the
+ * fetch fails some other way, which is said, because "not realised" and
+ * "could not read" must never look the same.
+ *
+ * @covers none — browser code for a viewer; judges nothing
+ */
+import { LIBRARY_REALISATION_SITE_DIR } from "../../schemas/library/library-realisation.ts";
+
+export { LIBRARY_REALISATION_SITE_DIR };
+
+export const REALISATION_CSS = String.raw`
+.realised { border-left: 3px solid var(--accent, #3b6ea5); padding: .2rem 0 .2rem .8rem; margin: .8rem 0; }
+.realised h3 { margin: .1rem 0 .3rem; font-size: 1rem; }
+.realised blockquote { margin: .3rem 0; padding: .3rem .6rem; border-left: 2px solid rgba(127,127,127,.4); font-size: .92rem; }
+.realised .layer { display: inline-block; min-width: 1.9em; font-size: .72rem; font-weight: 600; border: 1px solid currentColor; border-radius: 3px; padding: 0 .25em; margin-right: .35em; text-align: center; opacity: .8; }
+.realised pre.l2 { white-space: pre-wrap; font-size: .85rem; margin: .3rem 0; }
+.realised ul.used { margin: .2rem 0 .4rem 1.2rem; padding: 0; }
+.realised figure.snap { margin: .3rem 0; }
+.realised figure.snap img { display: block; max-width: 100%; height: auto; border: 1px solid rgba(127,127,127,.35); background: #fff; }
+.realised .pill { border: 1px solid currentColor; border-radius: 8px; padding: 0 .4em; font-size: .75rem; }
+.pill.l3 { font-size: .72rem; }
+`;
+
+export const REALISATION_VIEW_JS = String.raw`
+/* REALISATIONS (library-realisation-view.ts): an entry's statements beside
+   their L2 and L3 forms. ROOT is the site root, which every href in the file
+   is relative to. */
+function realisationsHref(dataDir, id){
+  return dataDir + "realisations/" + encodeURIComponent(id) + ".json";
+}
+function fetchRealisations(dataDir, id){
+  return fetch(realisationsHref(dataDir, id), {cache: "no-cache"}).then(function(r){
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  });
+}
+function realisationLink(root, href, text){
+  return href ? '<a href="' + esc(root + href) + '">' + text + '</a>' : text;
+}
+function realisationForm(f, root){
+  var status = f.status ? ' <span class="pill' + (f.status === "proved" || f.status === "validated" ? ' ok' : f.status === "defect" ? ' warn' : '') + '">' + esc(f.status) + '</span>' : '';
+  var head = '<p><span class="layer">' + esc(f.layer) + '</span>' + esc(f.form) + ' ' +
+    realisationLink(root, f.href, '<code>' + esc(f.name) + '</code>') + status + '</p>';
+  var l2 = f.description && f.description.text
+    ? '<p><span class="layer">' + esc(f.description.layer) + '</span>in words (its doc comment or description)</p><pre class="l2">' + esc(f.description.text) + '</pre>'
+    : '';
+  var used = f.usedBy || [];
+  var uses = used.length
+    ? '<p class="note">Used in the folio:</p><ul class="used">' + used.map(function(u){
+        return '<li>' + realisationLink(root, u.href, esc(u.title || u.label)) + ' <span class="note">(' + esc(u.how) +
+          (u.document ? ', ' + esc(u.document) : '') + ')</span></li>';
+      }).join("") + '</ul>'
+    : '<p class="note">No folio block formalises or cites it yet.</p>';
+  /* Layers in order: the words (L2) above the form they read (L3). */
+  return l2 + head + uses;
+}
+/* One statement: the source's words first (an excerpt, quoted to identify
+   the result, and said to be one), then each form. blockHref(blockId) gives
+   the statement's row on this page, or null. */
+function realisedStatementHtml(s, root, blockHref){
+  var label = [s.kind, s.number].filter(Boolean).join(" ");
+  label = label ? label.charAt(0).toUpperCase() + label.slice(1) : s.claim;
+  var where = [s.section, s.pages ? "p. " + s.pages : ""].filter(Boolean).join(", ");
+  var row = s.block && blockHref ? blockHref(s.block) : null;
+  var title = '<h3>' + (row ? '<a href="' + esc(row) + '">' + esc(label) + '</a>' : esc(label)) +
+    (s.name ? ' <span class="note">' + esc(s.name) + '</span>' : '') + '</h3>';
+  var ex = s.excerpt && s.excerpt.text
+    ? '<p><span class="layer">' + esc(s.excerpt.layer || "L1") + '</span>the source' + (where ? ', ' + esc(where) : '') + '</p>' +
+      '<blockquote>' + esc(s.excerpt.text) + (s.excerpt.truncated ? ' …' : '') + '</blockquote>' +
+      '<p class="note">' + (s.excerpt.truncated ? 'An excerpt, ' : 'Quoted ') + 'to identify the result; the full text is the source’s.</p>'
+    : '';
+  /* The same statement as printed: a formula seldom survives text extraction. */
+  var sn = s.snapshot && s.snapshot.href
+    ? '<figure class="snap"><img loading="lazy" src="' + esc(root + s.snapshot.href) + '" alt="' + esc(label + ', as printed in the source') + '"' +
+        (s.snapshot.width ? ' width="' + esc(s.snapshot.width) + '"' : '') + (s.snapshot.height ? ' height="' + esc(s.snapshot.height) + '"' : '') + '>' +
+      '<figcaption class="note">As printed' + (s.snapshot.page ? ', page ' + esc(s.snapshot.page) + ' of the source PDF' : '') +
+        (s.snapshot.truncated ? ', cut to half a page' : '') + ': a snapshot to identify the result' +
+        (s.snapshot.context && (s.snapshot.context[0] || s.snapshot.context[1])
+          ? ', with the lines around it' + (s.snapshot.marked ? '; the bars in the margins mark the statement' : '')
+          : '') + '.</figcaption></figure>'
+    : '';
+  return '<div class="realised" id="real-' + esc(String(s.claim).replace(/[^A-Za-z0-9_-]+/g, "-")) + '">' + title + ex + sn +
+    (s.realisations || []).map(function(f){ return realisationForm(f, root); }).join("") + '</div>';
+}
+function realisationsHtml(doc, root, blockHref, heading){
+  var ss = (doc && doc.statements) || [];
+  if (!ss.length) return "";
+  return (heading === false ? '' : '<h2>Formal and computable forms <span class="note">(' + ss.length + ' statement' + (ss.length === 1 ? '' : 's') + ')</span></h2>' +
+    '<p class="note">Each statement as the source gives it (L1), its reading in words (L2) and its executable form (L3).</p>') +
+    ss.map(function(s){ return realisedStatementHtml(s, root, blockHref); }).join("");
+}
+/* A badge on the statement's own row in the block table, pointing up at it. */
+function markRealisedRows(doc, rowId){
+  ((doc && doc.statements) || []).forEach(function(s){
+    if (!s.block) return;
+    var tr = document.getElementById(rowId(s.block));
+    if (!tr || tr.querySelector(".pill.l3")) return;
+    var cell = tr.querySelector("td.bt") || tr.lastElementChild;
+    if (!cell) return;
+    var forms = (s.realisations || []).map(function(f){ return f.form; }).filter(function(x, i, a){ return a.indexOf(x) === i; });
+    var a = document.createElement("a");
+    a.className = "pill ok l3";
+    a.href = "#real-" + String(s.claim).replace(/[^A-Za-z0-9_-]+/g, "-");
+    a.textContent = "L3: " + forms.join(", ");
+    cell.insertBefore(a, cell.firstChild);
+  });
+}
+`;
