@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  "Where is the fault?" — GW_Route in visual-development.bpmn.
+
+  Facts come from the figure's QA sidecar after the panel (and any
+  adjudication), counting only entries that stand:
+
+    needFaults     standing fail entries whose target is "need"
+    specFaults     standing fail entries whose target is "spec"
+    drawingFaults  standing fail entries whose target is "draft"
+    round          the panel round just finished, from 1
+    repeated       true when a finding stands that also stood last round
+
+  The furthest-back target wins, so a spec fault is never patched in the
+  drawing. A third round with any standing finding, or the same finding
+  standing twice, is `stalled`: the loop stops and the author decides.
+  Both thresholds are policy, kept here so an editor can change them
+  without touching code.
+-->
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
+             id="Definitions_VisualFindingRoute"
+             name="Visual finding route"
+             namespace="https://litlfred.github.io/folio-assistant/decisions">
+  <decision id="Decision_VisualFindingRoute" name="Where is the fault?">
+    <decisionTable id="Table_VisualFindingRoute" hitPolicy="FIRST">
+      <input id="In_Need" label="need faults">
+        <inputExpression id="Expr_Need" typeRef="number"><text>needFaults</text></inputExpression>
+      </input>
+      <input id="In_Spec" label="spec faults">
+        <inputExpression id="Expr_Spec" typeRef="number"><text>specFaults</text></inputExpression>
+      </input>
+      <input id="In_Drawing" label="drawing faults">
+        <inputExpression id="Expr_Drawing" typeRef="number"><text>drawingFaults</text></inputExpression>
+      </input>
+      <input id="In_Round" label="round">
+        <inputExpression id="Expr_Round" typeRef="number"><text>round</text></inputExpression>
+      </input>
+      <input id="In_Repeated" label="same finding twice">
+        <inputExpression id="Expr_Repeated" typeRef="boolean"><text>repeated</text></inputExpression>
+      </input>
+      <output id="Out_Route" name="outcome" typeRef="string" />
+
+      <rule id="Rule_Pass">
+        <description>Nothing stands: go on to the caption.</description>
+        <inputEntry id="IE_Pass_1"><text>0</text></inputEntry>
+        <inputEntry id="IE_Pass_2"><text>0</text></inputEntry>
+        <inputEntry id="IE_Pass_3"><text>0</text></inputEntry>
+        <inputEntry id="IE_Pass_4"><text>-</text></inputEntry>
+        <inputEntry id="IE_Pass_5"><text>-</text></inputEntry>
+        <outputEntry id="OE_Pass"><text>"pass"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Repeated">
+        <description>The same finding stood last round too: iterating again will not converge.</description>
+        <inputEntry id="IE_Rep_1"><text>-</text></inputEntry>
+        <inputEntry id="IE_Rep_2"><text>-</text></inputEntry>
+        <inputEntry id="IE_Rep_3"><text>-</text></inputEntry>
+        <inputEntry id="IE_Rep_4"><text>-</text></inputEntry>
+        <inputEntry id="IE_Rep_5"><text>true</text></inputEntry>
+        <outputEntry id="OE_Rep"><text>"stalled"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Rounds">
+        <description>Three rounds and still a standing finding: the author decides.</description>
+        <inputEntry id="IE_Rnd_1"><text>-</text></inputEntry>
+        <inputEntry id="IE_Rnd_2"><text>-</text></inputEntry>
+        <inputEntry id="IE_Rnd_3"><text>-</text></inputEntry>
+        <inputEntry id="IE_Rnd_4"><text>&gt;= 3</text></inputEntry>
+        <inputEntry id="IE_Rnd_5"><text>-</text></inputEntry>
+        <outputEntry id="OE_Rnd"><text>"stalled"</text></outputEntry>
+      </rule>
+      <rule id="Rule_NeedFault">
+        <description>The need is wrong: everything after it is redone.</description>
+        <inputEntry id="IE_NF_1"><text>&gt; 0</text></inputEntry>
+        <inputEntry id="IE_NF_2"><text>-</text></inputEntry>
+        <inputEntry id="IE_NF_3"><text>-</text></inputEntry>
+        <inputEntry id="IE_NF_4"><text>-</text></inputEntry>
+        <inputEntry id="IE_NF_5"><text>-</text></inputEntry>
+        <outputEntry id="OE_NF"><text>"need fault"</text></outputEntry>
+      </rule>
+      <rule id="Rule_SpecFault">
+        <description>The spec is wrong or incomplete: fix it before redrawing.</description>
+        <inputEntry id="IE_SF_1"><text>-</text></inputEntry>
+        <inputEntry id="IE_SF_2"><text>&gt; 0</text></inputEntry>
+        <inputEntry id="IE_SF_3"><text>-</text></inputEntry>
+        <inputEntry id="IE_SF_4"><text>-</text></inputEntry>
+        <inputEntry id="IE_SF_5"><text>-</text></inputEntry>
+        <outputEntry id="OE_SF"><text>"spec fault"</text></outputEntry>
+      </rule>
+      <rule id="Rule_DrawingFault">
+        <description>Only the drawing is at fault: the same subprocess redraws.</description>
+        <inputEntry id="IE_DF_1"><text>-</text></inputEntry>
+        <inputEntry id="IE_DF_2"><text>-</text></inputEntry>
+        <inputEntry id="IE_DF_3"><text>&gt; 0</text></inputEntry>
+        <inputEntry id="IE_DF_4"><text>-</text></inputEntry>
+        <inputEntry id="IE_DF_5"><text>-</text></inputEntry>
+        <outputEntry id="OE_DF"><text>"drawing fault"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>
