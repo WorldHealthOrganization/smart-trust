@@ -1,0 +1,97 @@
+/**
+ * A library entry's statements beside their L2 and L3 forms — evaluates the
+ * SAME browser code the entry page embeds (`REALISATION_VIEW_JS`), and checks
+ * the page embeds it, has the section it fills, and calls it once the blocks
+ * are drawn.
+ */
+import { describe, expect, test } from "bun:test";
+
+import { REALISATION_VIEW_JS } from "../../lib/library-realisation-view.ts";
+import { VIEWER_JS } from "../../gen-library-viz.ts";
+import { LibraryRealisationSchema } from "../../../schemas/library/library-realisation.ts";
+
+interface View {
+  realisationsHtml(doc: unknown, root: string, blockHref: ((b: string) => string | null) | null, heading?: boolean): string;
+  realisationsHref(dir: string, id: string): string;
+}
+
+const esc = (s: unknown): string =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+// input-site: inert #b429a5e6 — evaluates browser-side source from this tree's own modules, already in the read set; it reads no environment
+const V = new Function("esc", `${REALISATION_VIEW_JS}\nreturn { realisationsHtml, realisationsHref };`)(esc) as View;
+
+const DOC = {
+  $schema: "library-realisation/v1",
+  id: "doc1",
+  statements: [
+    {
+      claim: "doc1#theorem:I",
+      kind: "theorem",
+      number: "I",
+      pages: "79-89",
+      section: "Quantum dilogarithm",
+      block: "thm-sec-010-05",
+      excerpt: { text: "The pentagon <holds>.", truncated: true, layer: "L1" },
+      snapshot: { layer: "L1", href: "assets/library/realisations/snapshots/doc1/theorem-I.png", page: 3, width: 800, height: 420, context: [5, 5], marked: true },
+      realisations: [
+        {
+          layer: "L3",
+          form: "lean",
+          name: "Pent.pentagon_I",
+          status: "proved",
+          href: "en/lean/pkg/#/m/Pent/Pent.pentagon_I",
+          description: { layer: "L2", text: "The pentagon, in words." },
+          usedBy: [{ label: "thm:pent", title: "The pentagon", document: "paper", how: "formalises", href: "en/paper/#thm:pent" }],
+        },
+        { layer: "L3", form: "lean", name: "Pent.unused", status: "stated" },
+      ],
+    },
+  ],
+};
+
+describe("library-realisation-view", () => {
+  test("the fixture is a valid library-realisation/v1 file", () => {
+    expect(LibraryRealisationSchema.safeParse(DOC).success).toBe(true);
+  });
+
+  test("a statement shows the source's words, then L2, then L3, and links each from the site root", () => {
+    const html = V.realisationsHtml(DOC, "/site/", (b) => `#blk-${b}`);
+    expect(html).toContain('<a href="#blk-thm-sec-010-05">Theorem I</a>');
+    expect(html).toContain("The pentagon &lt;holds&gt;. …");
+    expect(html).toContain("An excerpt, to identify the result");
+    expect(html.indexOf("L1")).toBeLessThan(html.indexOf("L2"));
+    expect(html.indexOf("L2")).toBeLessThan(html.indexOf("Pent.pentagon_I"));
+    expect(html).toContain('href="/site/en/lean/pkg/#/m/Pent/Pent.pentagon_I"');
+    expect(html).toContain('href="/site/en/paper/#thm:pent"');
+    expect(html).toContain("(formalises, paper)");
+    expect(html).toContain('id="real-doc1-theorem-I"');
+  });
+
+  test("the statement as printed sits under its excerpt, from the site root, lazily", () => {
+    const html = V.realisationsHtml(DOC, "/site/", null);
+    expect(html).toContain('<img loading="lazy" src="/site/assets/library/realisations/snapshots/doc1/theorem-I.png"');
+    expect(html).toContain("As printed, page 3 of the source PDF");
+    expect(html).toContain("with the lines around it; the bars in the margins mark the statement.");
+    expect(html.indexOf("</blockquote>")).toBeLessThan(html.indexOf("<figure"));
+    expect(html.indexOf("<figure")).toBeLessThan(html.indexOf("Pent.pentagon_I"));
+    const none = { ...DOC, statements: [{ ...DOC.statements[0], snapshot: undefined }] };
+    expect(V.realisationsHtml(none, "/", null)).not.toContain("<figure");
+  });
+
+  test("a form nothing uses says so, rather than drawing an empty list", () => {
+    expect(V.realisationsHtml(DOC, "/", null)).toContain("No folio block formalises or cites it yet.");
+  });
+
+  test("an entry with no statements draws nothing", () => {
+    expect(V.realisationsHtml({ statements: [] }, "/", null)).toBe("");
+  });
+
+  test("the file sits beside the entries the page already reads", () => {
+    expect(V.realisationsHref("/s/assets/library/", "a b")).toBe("/s/assets/library/realisations/a%20b.json");
+  });
+
+  test("the entry page embeds the view and loads it after the blocks", () => {
+    expect(VIEWER_JS).toContain(REALISATION_VIEW_JS);
+    expect(VIEWER_JS).toMatch(/renderBlocks\(id, d, null, entry\); loadRealisations\(id\);/);
+  });
+});
