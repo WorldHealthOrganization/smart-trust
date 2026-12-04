@@ -1,0 +1,30 @@
+{
+  "$id": "https://litlfred.github.io/folio-assistant/cat-harness/skills/adjudication/output.schema.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Adjudication Output",
+  "description": "The judgement and its reason, or a question for the author or editor. The adjudicator either decides, with a reason that cites the QA report and the findings, or asks; it does not guess at intent (req:propose-and-cull#clarify-not-guess). What the caller does with the answer is the caller's.",
+  "type": "object",
+  "required": ["status", "qaReportConsidered"],
+  "properties": {
+    "status": { "type": "string", "enum": ["adjudicated", "needs-clarification"] },
+    "outcome": { "type": "string", "description": "The caller's code (for criterion-adjudication: stands, scope or dispensation). Required when status is adjudicated." },
+    "reason": { "type": "string", "description": "Why, citing which findings and which QA checks decided it. Required when status is adjudicated." },
+    "scopedTo": { "type": "string", "description": "The subject hash the judgement holds for. It lapses when the subject changes and is never precedent." },
+    "qaReportConsidered": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The QA check ids the adjudicator read, so a judgement made without the report is visible.",
+      "items": { "type": "string" }
+    },
+    "questions": {
+      "type": "array",
+      "description": "Required when status is needs-clarification: what the author or editor must say about intent. Never a question about the artefact's content the adjudicator was not given.",
+      "items": { "type": "string", "minLength": 1 }
+    }
+  },
+  "allOf": [
+    { "if": { "properties": { "status": { "const": "adjudicated" } } }, "then": { "required": ["outcome", "reason"] } },
+    { "if": { "properties": { "status": { "const": "needs-clarification" } } }, "then": { "required": ["questions"], "properties": { "questions": { "minItems": 1 } } } }
+  ],
+  "additionalProperties": false
+}
