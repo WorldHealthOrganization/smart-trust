@@ -1,0 +1,74 @@
+{
+  "$schema": "tool-definition/v1",
+  "tool": {
+    "id": "chunk-capacity-check",
+    "title": "Chunk-capacity check",
+    "description": "Read Markdown and report what asks a reader to compare too many siblings at once: a list with more than 7 items at one level, more than 7 sibling headings under one parent, and an exemption marker with no reason. Suggests regrouping toward 3 to 5. Reports by default; `--strict` exits 1 on any finding. The rule and its evidence: skill `chunk-capacity`, methodology `chunk-capacity`.",
+    "install": {
+      "none": true
+    },
+    "invoke": {
+      "shell": "bun run cat check:chunk-capacity"
+    },
+    "io": {
+      "inputs": [
+        {
+          "name": "paths",
+          "schema": {
+            "$type": "RepoPath"
+          },
+          "description": "Markdown files or directories to read. Default: the skills, methodologies and docs of the declared layers.",
+          "required": false,
+          "arg": {
+            "positional": 0
+          }
+        },
+        {
+          "name": "strict",
+          "schema": {
+            "$type": "Flag"
+          },
+          "description": "Exit 1 on any finding instead of reporting.",
+          "required": false,
+          "arg": {
+            "flag": "--strict"
+          }
+        },
+        {
+          "name": "json",
+          "schema": {
+            "$type": "Flag"
+          },
+          "description": "Print the findings as JSON.",
+          "required": false,
+          "arg": {
+            "flag": "--json"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "findings",
+          "schema": {
+            "$type": "Text"
+          },
+          "description": "One line per finding: file, line, kind (list, headings, exemption), count, and the suggestion."
+        }
+      ]
+    },
+    "satisfies": [
+      "chunk-capacity"
+    ],
+    "selection": {
+      "when": "A classification, outline, menu written in Markdown, skill, or report page is being written or reviewed, and the question is whether it asks a reader to compare too many siblings at once.",
+      "limits": "Counts structure only. It cannot tell whether a grouping is meaningful, and it does not read HTML, JSON arrays or charts; a reviewer judges those against the skill.",
+      "cost": "One pass over the files; no network."
+    },
+    "requires": {
+      "runtime": [
+        "bun"
+      ],
+      "network": false
+    }
+  }
+}
