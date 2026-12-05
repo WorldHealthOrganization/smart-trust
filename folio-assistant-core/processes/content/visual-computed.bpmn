@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:bootstrap.processes="https://litlfred.github.io/bootstrap/v0/processes/ns/"
+                  xmlns:cat-harness.processes="https://litlfred.github.io/cat-harness/v0/processes/ns/"
+                  id="Definitions_Process_VisualComputed" targetNamespace="https://litlfred.github.io/folio-assistant/workflows"
+                  exporter="folio-assistant" exporterVersion="1">
+  <bpmn:import namespace="https://litlfred.github.io/bootstrap/v0/processes/ns/" location="https://litlfred.github.io/bootstrap/v0/processes/ns.jsonld" importType="http://www.w3.org/ns/json-ld"/>
+  <bpmn:resource id="authoring-agent" name="Authoring agent"/>
+  <bpmn:resource id="build-pipeline" name="Build pipeline"/>
+  <bpmn:collaboration id="Collaboration_Process_VisualComputed">
+    <bpmn:participant id="Participant_Process_VisualComputed" name="Draw a math or data visual" processRef="Process_VisualComputed"/>
+  </bpmn:collaboration>
+  <bpmn:process id="Process_VisualComputed" name="Draw a math or data visual" isExecutable="false">
+    <bpmn:documentation>The computed subprocess of Process_VisualDevelopment: a figure whose every mark is computed from a definition or a dataset (an orbit, a polytope, a braid, a deformation family, a plot of a quantity, a chart of observatory data). It fills the meta-process's generate-and-check slot only; need, spec, the review panel, the caption and the author's choice stay in the caller. The generator computes, asserts the identities and `spec.invariants` the drawing depends on and writes a witness; a candidate that fails an identity goes back to the derivation, and one that fails the design checklist goes back to the generator. A content type refines the method through its skills: in a math paper, folio-assistant-sci's mathematical-illustration (exact arithmetic, illustrative values labelled and never an empirical pin, Tufte-based design rules) and scientific-visualization for plots. Operating skill: visual-development (section Computed visuals).</bpmn:documentation>
+    <bpmn:extensionElements>
+      <cat-harness.processes:policy enforcement="advisory"/>
+    </bpmn:extensionElements>
+    <bpmn:laneSet id="LaneSet_Process_VisualComputed">
+      <bpmn:lane id="Lane_Designer" name="Visual designer (agent)" partitionElementRef="authoring-agent">
+        <bpmn:documentation>Derives the closed forms or binds the data, and inspects each render against the design checklist. The caller's panel, not this lane, reviews the candidates.</bpmn:documentation>
+        <bpmn:flowNodeRef>Start_ComputedSpec</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Derive</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Inspect</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Design</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_ComputedReady</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Build" name="Build pipeline" partitionElementRef="build-pipeline">
+        <bpmn:documentation>Runs the generator: computation, identity assertions, SVG and PDF, and the witness. Deterministic: same parameters, same bytes.</bpmn:documentation>
+        <bpmn:flowNodeRef>Task_Generate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Identities</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_ComputedSpec" name="Spec written, kind math">
+      <bpmn:documentation>Entered from Which kind? in Process_VisualDevelopment with `need` and `spec` in hand.</bpmn:documentation>
+      <bpmn:outgoing>C01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="Task_Derive" name="Derive or bind the inputs">
+      <bpmn:documentation>For a mathematical object, derive every coordinate the spec's `mustShow` needs as an exact expression in the parameter and check it symbolically. For data, bind the dataset by its library entry and record its version. Choose illustrative values that are simple and exact, inside the valid range, and say they are illustrative.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>C01</bpmn:incoming>
+      <bpmn:incoming>C04</bpmn:incoming>
+      <bpmn:outgoing>C02</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:serviceTask id="Task_Generate" name="Generate candidates and witness">
+      <bpmn:documentation>Two or more candidates (small multiples against a compound figure, two projections of a 3D object, two chart forms) from one generator, with SVG and PDF out and a JSON witness of every quoted value and residual. Where the folio has a site, the same computation drives a live page and the figure is a deterministic snapshot of it.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>C02</bpmn:incoming>
+      <bpmn:incoming>C07</bpmn:incoming>
+      <bpmn:outgoing>C03</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="GW_Identities" name="Identities hold?">
+      <bpmn:documentation>Every identity the generator asserts and every `spec.invariants` entry holds within its stated tolerance. `no` returns to the derivation.</bpmn:documentation>
+      <bpmn:incoming>C03</bpmn:incoming>
+      <bpmn:outgoing>C04</bpmn:outgoing>
+      <bpmn:outgoing>C05</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="Task_Inspect" name="Render and inspect">
+      <bpmn:documentation>Render each candidate at print width and check the design rules: one point, data-ink within reason, the classical limit or baseline as a grey reference, a shared scale across small multiples, direct labels, one accent, greyscale survival, 3D only for a 3D object.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+        <bootstrap.processes:skill ref="rendered-verification"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>C05</bpmn:incoming>
+      <bpmn:outgoing>C06</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="GW_Design" name="Checklist passes?">
+      <bpmn:documentation>`no` returns to the generator. `yes` returns the candidates and the witness to the caller.</bpmn:documentation>
+      <bpmn:incoming>C06</bpmn:incoming>
+      <bpmn:outgoing>C07</bpmn:outgoing>
+      <bpmn:outgoing>C08</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="End_ComputedReady" name="Candidates ready">
+      <bpmn:documentation>The caller runs the generic checks and the panel, whose correctness reviewer recomputes the figure independently.</bpmn:documentation>
+      <bpmn:incoming>C08</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="C01" sourceRef="Start_ComputedSpec" targetRef="Task_Derive"/>
+    <bpmn:sequenceFlow id="C02" sourceRef="Task_Derive" targetRef="Task_Generate"/>
+    <bpmn:sequenceFlow id="C03" sourceRef="Task_Generate" targetRef="GW_Identities"/>
+    <bpmn:sequenceFlow id="C04" sourceRef="GW_Identities" targetRef="Task_Derive" name="no"/>
+    <bpmn:sequenceFlow id="C05" sourceRef="GW_Identities" targetRef="Task_Inspect" name="yes"/>
+    <bpmn:sequenceFlow id="C06" sourceRef="Task_Inspect" targetRef="GW_Design"/>
+    <bpmn:sequenceFlow id="C07" sourceRef="GW_Design" targetRef="Task_Generate" name="no"/>
+    <bpmn:sequenceFlow id="C08" sourceRef="GW_Design" targetRef="End_ComputedReady" name="yes"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Process_VisualComputed">
+    <bpmndi:BPMNPlane id="Plane_Process_VisualComputed" bpmnElement="Collaboration_Process_VisualComputed">
+      <bpmndi:BPMNShape id="Shape_Participant_Process_VisualComputed" bpmnElement="Participant_Process_VisualComputed" isHorizontal="true">
+        <dc:Bounds x="60" y="60" width="1280" height="400"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Designer" bpmnElement="Lane_Designer" isHorizontal="true">
+        <dc:Bounds x="90" y="60" width="1250" height="200"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Build" bpmnElement="Lane_Build" isHorizontal="true">
+        <dc:Bounds x="90" y="260" width="1250" height="200"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Start_ComputedSpec" bpmnElement="Start_ComputedSpec">
+        <dc:Bounds x="232" y="142" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Derive" bpmnElement="Task_Derive">
+        <dc:Bounds x="340" y="120" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Generate" bpmnElement="Task_Generate">
+        <dc:Bounds x="490" y="320" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_Identities" bpmnElement="GW_Identities" isMarkerVisible="true">
+        <dc:Bounds x="675" y="335" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Inspect" bpmnElement="Task_Inspect">
+        <dc:Bounds x="790" y="120" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_Design" bpmnElement="GW_Design" isMarkerVisible="true">
+        <dc:Bounds x="975" y="135" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_ComputedReady" bpmnElement="End_ComputedReady">
+        <dc:Bounds x="1132" y="142" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_C01" bpmnElement="C01">
+        <di:waypoint x="268" y="160"/>
+        <di:waypoint x="340" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_C02" bpmnElement="C02">
+        <di:waypoint x="400" y="200"/>
+        <di:waypoint x="400" y="360"/>
+        <di:waypoint x="490" y="360"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_C03" bpmnElement="C03">
+        <di:waypoint x="610" y="360"/>
+        <di:waypoint x="675" y="360"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_C04" bpmnElement="C04">
+        <di:waypoint x="700" y="385"/>
+        <di:waypoint x="700" y="440"/>
+        <di:waypoint x="400" y="440"/>
+        <di:waypoint x="400" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_C05" bpmnElement="C05">
+        <di:waypoint x="700" y="335"/>
+        <di:waypoint x="700" y="160"/>
+        <di:waypoint x="790" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_C06" bpmnElement="C06">
+        <di:waypoint x="910" y="160"/>
+        <di:waypoint x="975" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_C07" bpmnElement="C07">
+        <di:waypoint x="1000" y="135"/>
+        <di:waypoint x="1000" y="85"/>
+        <di:waypoint x="550" y="85"/>
+        <di:waypoint x="550" y="320"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_C08" bpmnElement="C08">
+        <di:waypoint x="1025" y="160"/>
+        <di:waypoint x="1132" y="160"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
