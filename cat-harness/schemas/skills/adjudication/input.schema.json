@@ -1,0 +1,69 @@
+{
+  "$id": "https://litlfred.github.io/folio-assistant/cat-harness/skills/adjudication/input.schema.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Adjudication Input",
+  "description": "What an adjudicator is given: the subject and criterion, each provider's finding, and the QA report of every mechanical check that applies. The checks must have RUN, not passed: a failing check is often why the case is here. The artefact itself is not an input; the adjudicator never sees it (untainted-verification). Owner, 2026-12-04: 'mechanical checks need to be run (not passed) before adjudication. qa given to adjudication as part of review' (req:propose-and-cull#checks-before-adjudication).",
+  "type": "object",
+  "required": ["subject", "criterion", "findings", "qaReport"],
+  "properties": {
+    "subject": { "type": "string", "minLength": 1, "description": "What is being adjudicated, by reference (block label, file path, PR), never by content." },
+    "criterion": { "type": "string", "minLength": 1, "description": "The criterion whose entries disagree." },
+    "subjectHash": { "type": "string", "description": "The field_hash of the subject version the findings and QA report were made against. A dispensation is scoped to it." },
+    "findings": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Each feedback provider's finding, with what it read.",
+      "items": {
+        "type": "object",
+        "required": ["provider", "verdict", "read"],
+        "properties": {
+          "provider": { "type": "string", "minLength": 1 },
+          "providerKind": { "type": "string", "enum": ["script", "agent", "person"] },
+          "verdict": { "type": "string", "enum": ["pass", "fail", "warn", "n/a"] },
+          "detail": { "type": "string" },
+          "read": { "type": "string", "minLength": 1, "description": "The evidence the provider looked at, so a real disagreement can be told from two readings of different versions." }
+        },
+        "additionalProperties": false
+      }
+    },
+    "qaReport": {
+      "type": "object",
+      "required": ["checks"],
+      "description": "The mechanical QA report, run before adjudication. Every applicable check appears with its verdict, failures included. Required, and its checks list may not be empty: an adjudication with no QA report is a judgement made without the facts the mechanism had.",
+      "properties": {
+        "checks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "verdict"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1, "description": "Criterion, gate or script id." },
+              "verdict": { "type": "string", "enum": ["pass", "fail", "warn", "n/a", "could-not-run"], "description": "could-not-run is recorded, never dropped and never read as a pass." },
+              "detail": { "type": "string" },
+              "ranAgainst": { "type": "string", "description": "The subject hash the check ran against." }
+            },
+            "additionalProperties": false
+          }
+        },
+        "location": { "type": "string", "description": "Where the full report lives (a .qa.json sidecar or a gate log)." }
+      },
+      "additionalProperties": false
+    },
+    "clarifications": {
+      "type": "array",
+      "description": "Answers already given by the author or editor through Process_Clarification, about intent only.",
+      "items": {
+        "type": "object",
+        "required": ["question", "answer"],
+        "properties": {
+          "question": { "type": "string" },
+          "answer": { "type": "string" },
+          "from": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
