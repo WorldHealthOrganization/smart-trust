@@ -1,0 +1,145 @@
+{
+  "id": "req:propose-and-cull",
+  "title": "Propose, then cull",
+  "description": "Every process that produces something kept (authoring, code development, review, QA reports, ingestion) is an instance of processes/process/propose-and-cull.bpmn: what an agent produces is a proposal, and what is kept is decided by declared culls whose verdicts are recorded. Methodology: methodologies/propose-then-cull.md. Owner, 2026-12-04: 'cat-harness, bootstrap etc should be developed using these processes in mind, as part of authoring/code development, review, QA reports etc.' Owner, 2026-12-04: 'any agentic developed content (translation, code, narrative) always needs blind round trip QAs. Heavily context dependent what QA is, but general processes that overlay context based on content being developed, processes being run.' Owner, 2026-12-04: 'also all mechanical QA should be run by agentic author and human author and at publish/merge/CI/CD'.",
+  "derivedFrom": [
+    "req:agent-workflow"
+  ],
+  "actors": [
+    "author",
+    "admin"
+  ],
+  "statements": [
+    {
+      "key": "declared-culls",
+      "label": "A producing step declares its culls",
+      "conformance": "SHALL",
+      "requirement": "A process step that produces an artefact SHALL be followed, on every path to an end event that keeps the artefact, by at least one step that checks it (a script criterion, a gate, a ratchet, an independent check, or a declared judgement).",
+      "successCriteria": [
+        {
+          "key": "every-keep-path-has-a-cull",
+          "criterion": "For each BPMN process tagged as authoring, code, review or QA, every path from a producing task to an end event passes a checking step.",
+          "verification": "test"
+        }
+      ]
+    },
+    {
+      "key": "producer-is-not-the-checker",
+      "label": "The producer does not write its own verdict",
+      "conformance": "SHALL",
+      "requirement": "The verdict of a cull SHALL be written by something other than the producer of the proposal (untainted-verification).",
+      "successCriteria": [
+        {
+          "key": "checker-lane-differs",
+          "criterion": "In the BPMN, the checking step is in a different lane from the producing step, or calls a process that dispatches an independent checker.",
+          "verification": "inspection"
+        }
+      ]
+    },
+    {
+      "key": "blind-round-trip",
+      "label": "Agent-written content gets a blind round trip",
+      "conformance": "SHALL",
+      "requirement": "Content an agent produced (translation, code, narrative, and any other kind) SHALL be checked by a blind round trip (processes/process/blind-round-trip.bpmn): a party that did not write it reconstructs what it says from the content alone, and a further party compares the reconstruction with the intent. The content kind selects the round trip (decisions/round-trip-method.dmn); a kind with none recorded is could-not-decide, never a pass.",
+      "successCriteria": [
+        {
+          "key": "round-trip-recorded",
+          "criterion": "Every agent-produced artefact a covered process keeps carries a round-trip verdict hashed to it, or a recorded could-not-decide with its reason.",
+          "verification": "test"
+        }
+      ]
+    },
+    {
+      "key": "mechanical-qa-everywhere",
+      "label": "Mechanical QA runs at every boundary, the same way",
+      "conformance": "SHALL",
+      "requirement": "Every mechanical cull (script criterion, gate, ratchet) SHALL be run by the agent author before it commits, by a human author before they commit, and again at merge and at publish (CI/CD), through one shared entry point (bun run cat gates and the pre-push precheck, platform-gates), so that a result at one boundary is reproducible at the others.",
+      "successCriteria": [
+        {
+          "key": "same-gates-four-boundaries",
+          "criterion": "The set of mechanical culls run by the local entry point equals the set run at merge and at publish for the same layer; a cull present at one boundary and absent at another is reported.",
+          "verification": "test"
+        }
+      ]
+    },
+    {
+      "key": "outcome-is-computed-or-declared",
+      "label": "The keep/reject branch is computed or declared",
+      "conformance": "SHALL",
+      "requirement": "The gateway that decides whether a proposal is kept SHALL be backed by a decision table (cat-harness.processes:decision) or declared a judgement (cat-harness.processes:judgement) with its reason.",
+      "successCriteria": [
+        {
+          "key": "no-undeclared-keep-gateway",
+          "criterion": "check:workflow-refs reports no undeclared gateway on a keep/reject branch of a process this requirement covers.",
+          "verification": "test"
+        }
+      ]
+    },
+    {
+      "key": "no-vacuous-pass",
+      "label": "A check that saw nothing does not pass",
+      "conformance": "SHALL",
+      "requirement": "A cull that examined nothing, or could not run, SHALL report could-not-decide and SHALL NOT be counted as a pass.",
+      "successCriteria": [
+        {
+          "key": "empty-set-not-pass",
+          "criterion": "Each gate's own tests include a case with an empty input set that does not report pass.",
+          "verification": "test"
+        }
+      ]
+    },
+    {
+      "key": "bounded-repair",
+      "label": "Repair is bounded and ends with the person",
+      "conformance": "SHOULD",
+      "requirement": "A repair loop SHOULD have a declared budget, after which the person decides.",
+      "successCriteria": [
+        {
+          "key": "repair-loop-exits-to-person",
+          "criterion": "Every cycle in a covered BPMN that returns to a producing step has an exit to a person or adjudication step.",
+          "verification": "inspection"
+        }
+      ]
+    },
+    {
+      "key": "clarify-not-guess",
+      "label": "An adjudicator asks; it does not guess at intent",
+      "conformance": "SHALL",
+      "requirement": "An adjudicator that cannot judge without knowing what the author or editor meant asks them, about intent only, and does not fill the gap with its own reading. When the answer is a rule that holds beyond the case, the person is asked whether to keep it, where the platform has somewhere to keep it, and a kept rule is saved in the place its scope names: the knowledge graph for a harness rule, the repository's rulings record for a repository rule, the person's memory for a personal working preference. Owner, 2026-12-04: 'if adjudicator has questions, needs to go back to author/editor for clarification. If clarification is general rule, ask if user want to add to memory (if it can) in appropriate place.'",
+      "successCriteria": [
+        {
+          "key": "clarification-path-drawn",
+          "criterion": "Process_Adjudication has a gateway after the judgement that sends an undecidable case to Process_Clarification and back.",
+          "verification": "inspection"
+        },
+        {
+          "key": "general-rule-offered",
+          "criterion": "Process_Clarification asks the person before keeping a general answer, and names where it would be kept.",
+          "verification": "inspection"
+        }
+      ]
+    },
+    {
+      "key": "checks-before-adjudication",
+      "label": "Mechanical checks run before adjudication, and their QA report goes to the adjudicator",
+      "conformance": "SHALL",
+      "requirement": "Before a case is adjudicated, every mechanical check that applies to it has been run and its verdict recorded. The checks must have RUN; they need not have passed, since a failing check is often why the case is being adjudicated. The QA report holding those verdicts, failures included, is part of what the adjudicator is given for its review. A check that could not run is reported as could-not-run, never as passed and never left out. Owner, 2026-12-04: 'mechanical checks need to be run (not passed) before adjudication. qa given to adjudication as part of review.'",
+      "successCriteria": [
+        {
+          "key": "checks-drawn-before-judgement",
+          "criterion": "Process_Adjudication runs the mechanical checks before the 'both sides present' gateway, so no path reaches A_Adjudicate without them.",
+          "verification": "inspection"
+        },
+        {
+          "key": "qa-report-in-brief",
+          "criterion": "A_Dispatch names the QA report, with every verdict including failures and could-not-run, as part of what the adjudicator sees.",
+          "verification": "inspection"
+        }
+      ]
+    }
+  ],
+  "tags": [
+    "common",
+    "process"
+  ]
+}
