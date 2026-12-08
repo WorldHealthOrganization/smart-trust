@@ -1,0 +1,59 @@
+{
+  "$id": "https://litlfred.github.io/folio-assistant/cat-harness/skills/propose-and-cull/input.schema.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Propose and Cull Input",
+  "description": "One step that needs an output: the skill that proposes it, the culls that decide whether it is kept, and the repair budget. Declaring the culls before proposing is what makes the outcome checkable afterwards.",
+  "type": "object",
+  "required": ["step", "skill", "culls", "repairBudget"],
+  "properties": {
+    "step": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The process step this run serves (BPMN node id, e.g. A_Draft), or the request text when no process applies."
+    },
+    "skill": {
+      "type": "object",
+      "required": ["id", "chosenBy"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "The skill that proposes." },
+        "chosenBy": {
+          "type": "string",
+          "enum": ["diagram", "decision-table", "agent-classification", "person"],
+          "description": "Who chose it: the BPMN step's skill ref, a DMN-backed gateway, the agent classifying a request with no process, or the person when two skills fit or none does (methodology §3)."
+        },
+        "reason": { "type": "string", "description": "Required in practice when chosenBy is agent-classification: which request class matched." }
+      },
+      "additionalProperties": false
+    },
+    "culls": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Every check whose verdict can keep or reject the proposal. An empty list is refused: a step with no cull accepts everything, which is a vacuous gate.",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "required"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1, "description": "The criterion, gate or check id (e.g. a block-qa criterion, a platform gate, lean-build)." },
+          "kind": {
+            "type": "string",
+            "enum": ["script", "gate", "ratchet", "independent-check", "judgement"],
+            "description": "script: a QA criterion with a script reviewer; gate: a platform or pre-push gate; ratchet: compared with a baseline that may only shrink; independent-check: an untainted checker; judgement: a person or adjudicator, where no function exists."
+          },
+          "required": { "type": "boolean", "description": "Whether a missing verdict for this cull counts as a fail." }
+        },
+        "additionalProperties": false
+      }
+    },
+    "repairBudget": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many repair rounds are allowed before the person decides. Bounded, so a cull nothing can pass costs a known amount rather than looping."
+    },
+    "personRequired": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when the calling step is relaxable=\"false\": the person decides even if every gate passes."
+    }
+  },
+  "additionalProperties": false
+}

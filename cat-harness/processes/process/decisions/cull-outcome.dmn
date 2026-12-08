@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  "What happens to this proposal?" (GW_CullOutcome in propose-and-cull.bpmn).
+
+  The facts are READ FROM THE VERDICTS, never supplied by hand. The skill
+  `propose-and-cull` writes them into its output (schemas/skills/
+  propose-and-cull/output.schema.json, field `facts`):
+
+    personRequired  "yes" | "no": the calling step is relaxable="false", or
+                    one of its declared culls is a judgement no gate encodes
+    undecided       "yes" | "no": a required cull could not decide (could not
+                    dispatch, or reviewers disagree); never read as a pass
+    failed          "yes" | "no": a required cull returned `fail`, or a
+                    required verdict is missing
+    repairsLeft     "yes" | "no": the repair budget is not spent
+
+  A `warn` verdict appears in none of these: it is reported, not conditioned
+  on (methodologies/propose-then-cull.md, statement 4). A cull that examined
+  nothing is `undecided`, not a pass (statement 7).
+-->
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
+             id="Definitions_CullOutcome"
+             name="Cull outcome"
+             namespace="https://litlfred.github.io/folio-assistant/decisions">
+  <decision id="Decision_CullOutcome" name="Is the proposal accepted, repaired, adjudicated or handed to the person?">
+    <decisionTable id="Table_CullOutcome" hitPolicy="FIRST">
+      <input id="In_Person" label="a person's judgement is required">
+        <inputExpression id="Expr_Person" typeRef="string"><text>personRequired</text></inputExpression>
+      </input>
+      <input id="In_Undecided" label="a required cull could not decide">
+        <inputExpression id="Expr_Undecided" typeRef="string"><text>undecided</text></inputExpression>
+      </input>
+      <input id="In_Failed" label="a required cull failed or is missing">
+        <inputExpression id="Expr_Failed" typeRef="string"><text>failed</text></inputExpression>
+      </input>
+      <input id="In_Repairs" label="repair budget left">
+        <inputExpression id="Expr_Repairs" typeRef="string"><text>repairsLeft</text></inputExpression>
+      </input>
+      <output id="Out_Outcome" name="outcome" typeRef="string" />
+      <rule id="Rule_Undecided">
+        <description>A cull could not decide: adjudicate it before anything else, because no outcome may rest on a verdict that does not exist.</description>
+        <inputEntry id="IE_U_1"><text>-</text></inputEntry>
+        <inputEntry id="IE_U_2"><text>"yes"</text></inputEntry>
+        <inputEntry id="IE_U_3"><text>-</text></inputEntry>
+        <inputEntry id="IE_U_4"><text>-</text></inputEntry>
+        <outputEntry id="OE_U"><text>"adjudicate"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Repair">
+        <description>A required cull failed and the budget is not spent: read the findings and propose again.</description>
+        <inputEntry id="IE_R_1"><text>-</text></inputEntry>
+        <inputEntry id="IE_R_2"><text>"no"</text></inputEntry>
+        <inputEntry id="IE_R_3"><text>"yes"</text></inputEntry>
+        <inputEntry id="IE_R_4"><text>"yes"</text></inputEntry>
+        <outputEntry id="OE_R"><text>"repair"</text></outputEntry>
+      </rule>
+      <rule id="Rule_OutOfBudget">
+        <description>A required cull still fails and the budget is spent: the person decides whether to stop, change the culls, or extend the budget.</description>
+        <inputEntry id="IE_B_1"><text>-</text></inputEntry>
+        <inputEntry id="IE_B_2"><text>"no"</text></inputEntry>
+        <inputEntry id="IE_B_3"><text>"yes"</text></inputEntry>
+        <inputEntry id="IE_B_4"><text>"no"</text></inputEntry>
+        <outputEntry id="OE_B"><text>"person"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Person">
+        <description>Every gate passed, and the step needs a judgement no gate encodes: the person decides.</description>
+        <inputEntry id="IE_P_1"><text>"yes"</text></inputEntry>
+        <inputEntry id="IE_P_2"><text>"no"</text></inputEntry>
+        <inputEntry id="IE_P_3"><text>"no"</text></inputEntry>
+        <inputEntry id="IE_P_4"><text>-</text></inputEntry>
+        <outputEntry id="OE_P"><text>"person"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Accept">
+        <description>Every required cull passed and no judgement is outstanding: accepted.</description>
+        <inputEntry id="IE_A_1"><text>"no"</text></inputEntry>
+        <inputEntry id="IE_A_2"><text>"no"</text></inputEntry>
+        <inputEntry id="IE_A_3"><text>"no"</text></inputEntry>
+        <inputEntry id="IE_A_4"><text>-</text></inputEntry>
+        <outputEntry id="OE_A"><text>"accept"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

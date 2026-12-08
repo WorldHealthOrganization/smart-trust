@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  folio-assistant — Realise a source's statements in layers (L1 → L2 → L3), and show them side by side.
+
+  Source of truth: this file. Open it in bpmn.io, Camunda Modeler, or any other
+  BPMN 2.0 tool. The SVG beside it is generated from it by
+  `bun run cat render:bpmn` — never hand-edit the SVG.
+
+  The <bootstrap.processes:skill> extension on an activity names the folio-assistant skill
+  that implements it.
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:bootstrap.processes="https://litlfred.github.io/bootstrap/v0/processes/ns/"
+                  xmlns:cat-harness.processes="https://litlfred.github.io/cat-harness/v0/processes/ns/"
+                  id="Definitions_RealiseStatements"
+                  targetNamespace="https://litlfred.github.io/folio-assistant/workflows"
+                  exporter="folio-assistant" exporterVersion="1">
+  <bpmn:import namespace="https://litlfred.github.io/bootstrap/v0/processes/ns/" location="https://litlfred.github.io/bootstrap/v0/processes/ns.jsonld" importType="http://www.w3.org/ns/json-ld"/>
+  <bpmn:resource id="author" name="Folio author"/>
+  <bpmn:resource id="ingestion-agent" name="Ingestion engine"/>
+  <bpmn:collaboration id="Collaboration_RealiseStatements">
+    <bpmn:participant id="Participant_RealiseStatements" name="Realise a source's statements in layers" processRef="Process_RealiseStatements" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_RealiseStatements" name="Realise a source's statements in layers" isExecutable="false">
+    <bpmn:documentation>Takes a statement a folio cites from a library source (L1) to a precise reading in words (L2) and an executable form (L3), and shows the three side by side wherever the source is shown: the library entry's page and the bibliography.
+
+THE SAME PROCESS FOR EVERY CONTENT TYPE. In a math paper folio the L2 reading is the Lean doc comment (and proof sketch) and the L3 form the Lean declaration. In a guideline folio the L1 decision-tree figure becomes a decision table (DMN, L2) and CQL or a PlanDefinition (L3). What differs is the producer of the realisation file, never the file or the pages. Owner, 2026-11-28: "same general process [as] who smart guidelines and figure of decision tree in L1 to DMN in L2. in math, lean = l3, lean comments proof is kinda like an L2. update process, make reusable/generalized".</bpmn:documentation>
+    <bpmn:extensionElements>
+      <cat-harness.processes:policy enforcement="advisory" />
+    </bpmn:extensionElements>
+    <bpmn:laneSet id="Process_RealiseStatements_LaneSet">
+      <bpmn:lane id="Lane_Author" name="Folio author (person or agent)" partitionElementRef="author">
+        <bpmn:documentation>Writing the L2 reading and the L3 form is authoring: each needs judgement about what the source says, so it is the folio author's, checked by the folio's own review.</bpmn:documentation>
+        <bpmn:flowNodeRef>StartEvent_Cited</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_CiteStatement</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_WriteL2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_WriteL3</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Engine" name="Ingestion Engine (agent, runs unattended)" partitionElementRef="ingestion-agent">
+        <bpmn:documentation>Producing the file and drawing the pages is mechanical: everything is read off files, and the check passes or names what is missing.</bpmn:documentation>
+        <bpmn:flowNodeRef>Task_Produce</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Show</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Check</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Shown</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="StartEvent_Cited" name="A folio cites a
+source's statement">
+      <bpmn:outgoing>Flow_r1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_CiteStatement" name="Cite the statement
+by its claim id">
+      <bpmn:documentation>Name the statement, not the work: its claim id, entry#kind:number, with the source's own number (arabic, Roman or a letter). A citation of the whole work is realised by nothing.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="realisation-layers" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_r1</bpmn:incoming>
+      <bpmn:outgoing>Flow_r2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_WriteL2" name="Write the L2 reading
+(doc comment, DMN)">
+      <bpmn:documentation>State the result in words that name its hypotheses (a Lean doc comment), or lay the figure's branches out as rows (a decision table). It sits beside the L3 form it reads.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="realisation-layers" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_r2</bpmn:incoming>
+      <bpmn:outgoing>Flow_r3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_WriteL3" name="Write the L3 form,
+linked to the claim">
+      <bpmn:documentation>The executable form (a Lean declaration; CQL), linked to the claim id. It starts stated (a named hypothesis, a draft) and ends proved or validated. A sorry or an axiom is a defect, not a statement.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="realisation-layers" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_r3</bpmn:incoming>
+      <bpmn:outgoing>Flow_r4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_Produce" name="Produce the
+realisation file">
+      <bpmn:documentation>At site build, after the library pages, the content type's producer writes library-realisation/v1, one file per entry: each statement's excerpt (L1), its forms with their L2 reading and status, and the folio blocks that formalise or cite them. For Lean: folio-assistant-sci cited-result-audit.py --realisations.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="realisation-layers" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_r4</bpmn:incoming>
+      <bpmn:outgoing>Flow_r5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_Show" name="Show L1, L2, L3 on the
+entry and reference pages">
+      <bpmn:documentation>The library entry's page and the bibliography's reference page draw the file with one shared view, beside the source's closed view panel (held, open-licence or open-access copies, tried in order as mirrors).</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="realisation-layers" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_r5</bpmn:incoming>
+      <bpmn:outgoing>Flow_r6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_Check" name="Check each form links
+to its page and users">
+      <bpmn:documentation>Every form links to its own page and to the blocks that use it; a form no block uses says so. A missing layer is shown as missing, never filled in.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="realisation-layers" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_r6</bpmn:incoming>
+      <bpmn:outgoing>Flow_r7</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="EndEvent_Shown" name="Statement shown
+in three layers">
+      <bpmn:incoming>Flow_r7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_r1" sourceRef="StartEvent_Cited" targetRef="Task_CiteStatement" />
+    <bpmn:sequenceFlow id="Flow_r2" sourceRef="Task_CiteStatement" targetRef="Task_WriteL2" />
+    <bpmn:sequenceFlow id="Flow_r3" sourceRef="Task_WriteL2" targetRef="Task_WriteL3" />
+    <bpmn:sequenceFlow id="Flow_r4" sourceRef="Task_WriteL3" targetRef="Task_Produce" />
+    <bpmn:sequenceFlow id="Flow_r5" sourceRef="Task_Produce" targetRef="Task_Show" />
+    <bpmn:sequenceFlow id="Flow_r6" sourceRef="Task_Show" targetRef="Task_Check" />
+    <bpmn:sequenceFlow id="Flow_r7" sourceRef="Task_Check" targetRef="EndEvent_Shown" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_RealiseStatements">
+    <bpmndi:BPMNPlane id="Plane_RealiseStatements" bpmnElement="Collaboration_RealiseStatements">
+      <bpmndi:BPMNShape id="Participant_RealiseStatements_di" bpmnElement="Participant_RealiseStatements" isHorizontal="true"><dc:Bounds x="160" y="80" width="1000" height="400" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Author_di" bpmnElement="Lane_Author" isHorizontal="true"><dc:Bounds x="190" y="80" width="970" height="200" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Engine_di" bpmnElement="Lane_Engine" isHorizontal="true"><dc:Bounds x="190" y="280" width="970" height="200" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_Cited_di" bpmnElement="StartEvent_Cited"><dc:Bounds x="232" y="162" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="205" y="205" width="90" height="40" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CiteStatement_di" bpmnElement="Task_CiteStatement"><dc:Bounds x="320" y="130" width="120" height="100" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_WriteL2_di" bpmnElement="Task_WriteL2"><dc:Bounds x="490" y="130" width="120" height="100" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_WriteL3_di" bpmnElement="Task_WriteL3"><dc:Bounds x="660" y="130" width="120" height="100" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Produce_di" bpmnElement="Task_Produce"><dc:Bounds x="660" y="330" width="120" height="100" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Show_di" bpmnElement="Task_Show"><dc:Bounds x="830" y="330" width="120" height="100" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Check_di" bpmnElement="Task_Check"><dc:Bounds x="1000" y="330" width="120" height="100" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Shown_di" bpmnElement="EndEvent_Shown"><dc:Bounds x="1042" y="232" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1085" y="230" width="70" height="40" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_r1_di" bpmnElement="Flow_r1"><di:waypoint x="268" y="180" /><di:waypoint x="320" y="180" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_r2_di" bpmnElement="Flow_r2"><di:waypoint x="440" y="180" /><di:waypoint x="490" y="180" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_r3_di" bpmnElement="Flow_r3"><di:waypoint x="610" y="180" /><di:waypoint x="660" y="180" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_r4_di" bpmnElement="Flow_r4"><di:waypoint x="720" y="230" /><di:waypoint x="720" y="330" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_r5_di" bpmnElement="Flow_r5"><di:waypoint x="780" y="380" /><di:waypoint x="830" y="380" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_r6_di" bpmnElement="Flow_r6"><di:waypoint x="950" y="380" /><di:waypoint x="1000" y="380" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_r7_di" bpmnElement="Flow_r7"><di:waypoint x="1060" y="330" /><di:waypoint x="1060" y="268" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
