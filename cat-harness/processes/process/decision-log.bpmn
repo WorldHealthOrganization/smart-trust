@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:bootstrap.processes="https://litlfred.github.io/bootstrap/v0/processes/ns/"
+                  xmlns:cat-harness.processes="https://litlfred.github.io/cat-harness/v0/processes/ns/"
+                  id="Definitions_Process_DecisionLog"
+                  targetNamespace="https://litlfred.github.io/folio-assistant/workflows">
+  <bpmn:import namespace="https://litlfred.github.io/bootstrap/v0/processes/ns/" location="https://litlfred.github.io/bootstrap/v0/processes/ns.jsonld" importType="http://www.w3.org/ns/json-ld"/>
+  <bpmn:resource id="feedback-provider" name="Feedback provider"/>
+  <bpmn:resource id="review-coordinator" name="Review coordinator"/>
+  <bpmn:resource id="reviewer" name="Reviewer"/>
+  <bpmn:resource id="adjudicator" name="Adjudicator"/>
+  <bpmn:resource id="authoring-agent" name="Authoring agent"/>
+
+  <!-- Decision log. Owner, 2026-12-11 (cleaned): keep a decision log as a
+       general process for any decision, human or agent: who took part, what
+       was decided, what was debated; documented in the knowledge graph with
+       skills, contracts and a visualiser; usable as provenance for PRs and
+       references; part of the list of open and closed items; reviewed when a
+       new research thread starts and when work goes to publication; built by
+       generalising the public-comment adjudication of the reference
+       architecture work. Scope tap 2026-12-11 16:08Z: general process + back-fill + viewer. -->
+
+  <bpmn:collaboration id="Collaboration_Process_DecisionLog">
+    <bpmn:participant id="Participant_Process_DecisionLog" name="Decision log" processRef="Process_DecisionLog"/>
+  </bpmn:collaboration>
+  <bpmn:process id="Process_DecisionLog" name="Decision log" isExecutable="false">
+    <bpmn:documentation>One lifecycle for every decision: an owner's ruling, an editor's call on a public comment, an adjudication, a gate's verdict, an agent's choice inside a grant. It is Process_PublicComment (folio-assistant-core) with its subject abstracted: ingest becomes RAISE, triage stays TRIAGE, the committee's recommendation becomes RECOMMEND, the editor's decision becomes DECIDE, the author's edit becomes ENACT and the change-set review becomes REVIEW. The record is schemas/skills/decision-log/decision-record.schema.json; each step is one history entry on it, so the record, not this diagram, says where a decision stands.
+
+OPEN AND CLOSED. A record is a todo kind. Raised, triaged and recommended records are the open list; decided, enacted, closed, withdrawn, duplicate and superseded records are the closed list. A board that reads todos reads both.
+
+WHERE IT IS READ. The three read points are drawn as their own start events, because they are where the log earns its keep: a new research thread, work heading for publication, and a PR that enacts a decision.</bpmn:documentation>
+    <bpmn:extensionElements>
+      <cat-harness.processes:policy enforcement="advisory"/>
+    </bpmn:extensionElements>
+    <bpmn:laneSet id="LaneSet_Process_DecisionLog">
+      <bpmn:lane id="Lane_Raiser" name="Raiser" partitionElementRef="feedback-provider">
+        <bpmn:documentation>Anyone, person or agent, who puts a question that needs deciding, or reports one already taken.</bpmn:documentation>
+        <bpmn:flowNodeRef>Start_Raised</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Start_Taken</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Raise</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Withdraw</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Start_Withdraw</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Withdrawn</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Triager" name="Triager" partitionElementRef="review-coordinator">
+        <bpmn:documentation>Keeps the log: places the record, finds earlier decisions it repeats or overturns, names who decides, and writes the cleaned statement.</bpmn:documentation>
+        <bpmn:flowNodeRef>Task_Triage</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Triage</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Duplicate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Clean</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Start_ReadNewThread</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ReadForThread</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_ThreadBriefed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Start_ReadPublication</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ReadForPublication</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_PublicationReviewed</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Recommender" name="Recommender" partitionElementRef="reviewer">
+        <bpmn:documentation>Lays out the options and argues for one: a committee, a reviewing agent, a sibling thread. Every position taken goes into the record's debate with its source.</bpmn:documentation>
+        <bpmn:flowNodeRef>Task_Recommend</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Disagree</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Call_Adjudicate</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Decider" name="Decider" partitionElementRef="adjudicator">
+        <bpmn:documentation>Whoever holds the authority for this kind of decision: the owner, an editor, an adjudicator, a gate, or an agent acting within a recorded grant. A relayer who carries an answer is not the decider.</bpmn:documentation>
+        <bpmn:flowNodeRef>Task_Decide</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Changes</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_DecidedNoChange</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Enactor" name="Enactor" partitionElementRef="authoring-agent">
+        <bpmn:documentation>Carries the decision out, human or agent, on a branch. The PR names the record id; the record lists the PR.</bpmn:documentation>
+        <bpmn:flowNodeRef>Task_Enact</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_QaPassed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Incorporate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Closed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Start_PrCites</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_CheckCitations</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_PrChecked</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="Start_Raised" name="A question needs deciding"><bpmn:outgoing>f1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:startEvent id="Start_Taken" name="A decision was taken elsewhere (card tap, ruling, gate, agent choice)">
+      <bpmn:documentation>Recorded after the fact: the record is raised already decided, with its source. Back-fill of an existing ledger enters here, one record per row, transition `backfill`.</bpmn:documentation>
+      <bpmn:outgoing>f1b</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="Task_Raise" name="Raise the record">
+      <bpmn:documentation>New DR-id; title, decides, context, raiser, source. Status raised (or decided, from Start_Taken).</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="decision-log"/></bpmn:extensionElements>
+      <bpmn:incoming>f1</bpmn:incoming><bpmn:incoming>f1b</bpmn:incoming><bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Task_Triage" name="Triage: place it, link earlier decisions, name the decider">
+      <bpmn:documentation>Search the log by topic. An earlier record that settles the same question makes this a duplicate; one it overturns gets `supersededBy`. Name the decider from the standing rules (which decisions need the owner's own tap).</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="decision-log"/></bpmn:extensionElements>
+      <bpmn:incoming>f2</bpmn:incoming><bpmn:outgoing>f3</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="GW_Triage" name="Duplicate, already decided, or to be weighed?">
+      <bpmn:incoming>f3</bpmn:incoming><bpmn:outgoing>f4dup</bpmn:outgoing><bpmn:outgoing>f4w</bpmn:outgoing><bpmn:outgoing>f4d</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="End_Duplicate" name="Closed as a duplicate"><bpmn:incoming>f4dup</bpmn:incoming></bpmn:endEvent>
+    <bpmn:task id="Task_Recommend" name="Lay out the options and recommend">
+      <bpmn:documentation>Options with what each does, gains, costs, changes downstream and how reversible it is; one recommended. Every argument made is a debate entry with its source.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="decision-comparison"/>
+        <bootstrap.processes:skill ref="decision-log"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f4w</bpmn:incoming><bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="GW_Disagree" name="Do the providers disagree?">
+      <bpmn:documentation>A person and an agent, or two providers, reach different views: adjudicate before the decision (reference-adjudication's GW_Disagree, generalised).</bpmn:documentation>
+      <bpmn:incoming>f5</bpmn:incoming><bpmn:outgoing>f5y</bpmn:outgoing><bpmn:outgoing>f5n</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Call_Adjudicate" name="Adjudicate the disagreement" calledElement="Process_Adjudication">
+      <bpmn:extensionElements><bootstrap.processes:skill ref="adjudication"/></bpmn:extensionElements>
+      <bpmn:incoming>f5y</bpmn:incoming><bpmn:outgoing>f5a</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Task_Decide" name="Decide" calledElement="Process_AskThePerson">
+      <bpmn:documentation>When the decider is a person, through Process_AskThePerson (one card, one tap). A gate or a granted agent decides directly. Record chosen option, authority and its anchor (card id, message id, grant record).</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="ask-the-person"/>
+        <bootstrap.processes:skill ref="decision-log"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f5n</bpmn:incoming><bpmn:incoming>f5a</bpmn:incoming><bpmn:incoming>f4d</bpmn:incoming><bpmn:outgoing>f6</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:task id="Task_Clean" name="Write the cleaned statement">
+      <bpmn:documentation>A faithful paraphrase: dictation errors fixed, filler dropped, every id kept. The verbatim wording stays at the source, quoted in `sources[].quote` when worth keeping.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="decision-log"/></bpmn:extensionElements>
+      <bpmn:incoming>f6</bpmn:incoming><bpmn:outgoing>f7</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="GW_Changes" name="Does it change an artefact?">
+      <bpmn:incoming>f7</bpmn:incoming><bpmn:outgoing>f8no</bpmn:outgoing><bpmn:outgoing>f8yes</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="End_DecidedNoChange" name="Decided (status decided)"><bpmn:incoming>f8no</bpmn:incoming></bpmn:endEvent>
+    <bpmn:task id="Task_Enact" name="Enact on a branch; the PR cites the record">
+      <bpmn:extensionElements><bootstrap.processes:skill ref="decision-log"/></bpmn:extensionElements>
+      <bpmn:incoming>f8yes</bpmn:incoming><bpmn:incoming>f10f</bpmn:incoming><bpmn:outgoing>f9</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Task_Review" name="Independent QA: does the change do what was decided?">
+      <bpmn:documentation>By someone who did not make the change (public-comment-change's QA gate, generalised). Does the change do what the cleaned statement says, no more?</bpmn:documentation>
+      <bpmn:incoming>f9</bpmn:incoming><bpmn:outgoing>f10</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="GW_QaPassed" name="QA passed?">
+      <bpmn:incoming>f10</bpmn:incoming><bpmn:outgoing>f10f</bpmn:outgoing><bpmn:outgoing>f10p</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="Task_Incorporate" name="On merge: close as enacted, and every grouped record with it">
+      <bpmn:incoming>f10p</bpmn:incoming><bpmn:outgoing>f11</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="End_Closed" name="Enacted (closed)"><bpmn:incoming>f11</bpmn:incoming></bpmn:endEvent>
+
+    <bpmn:startEvent id="Start_Withdraw" name="Raiser withdraws an open record"><bpmn:outgoing>fw1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="Task_Withdraw" name="Record the withdrawal"><bpmn:incoming>fw1</bpmn:incoming><bpmn:outgoing>fw2</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="End_Withdrawn" name="Withdrawn"><bpmn:incoming>fw2</bpmn:incoming></bpmn:endEvent>
+
+    <bpmn:startEvent id="Start_ReadNewThread" name="READ POINT: a new research thread starts"><bpmn:outgoing>fr1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="Task_ReadForThread" name="Brief the thread with the decisions on its topic">
+      <bpmn:documentation>Before deriving anything: every active record whose topics or effects touch the thread's subject, open ones first (they may be waiting on this thread), then superseded chains so the thread does not revive a reversed choice.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="decision-log"/></bpmn:extensionElements>
+      <bpmn:incoming>fr1</bpmn:incoming><bpmn:outgoing>fr2</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="End_ThreadBriefed" name="Thread briefed"><bpmn:incoming>fr2</bpmn:incoming></bpmn:endEvent>
+
+    <bpmn:startEvent id="Start_ReadPublication" name="READ POINT: work heads for publication"><bpmn:outgoing>fp1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="Task_ReadForPublication" name="Decision-chain review of what is published">
+      <bpmn:documentation>For every claim, choice and convention in the release: which record decided it, is that record still active, is its authority recorded, and is every named choice it rests on stated as one in the text. Open records touching the release are listed for the decider before it goes out.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="decision-log"/></bpmn:extensionElements>
+      <bpmn:incoming>fp1</bpmn:incoming><bpmn:outgoing>fp2</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="End_PublicationReviewed" name="Publication decision chain reviewed"><bpmn:incoming>fp2</bpmn:incoming></bpmn:endEvent>
+
+    <bpmn:startEvent id="Start_PrCites" name="READ POINT: a PR enacts a decision"><bpmn:outgoing>fc1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="Task_CheckCitations" name="Check the PR's Decisions line resolves">
+      <bpmn:documentation>Each DR-id the PR body names exists, is decided and not superseded; the record gets the PR in `effects`.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="decision-log"/></bpmn:extensionElements>
+      <bpmn:incoming>fc1</bpmn:incoming><bpmn:outgoing>fc2</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="End_PrChecked" name="PR provenance recorded"><bpmn:incoming>fc2</bpmn:incoming></bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="f1" sourceRef="Start_Raised" targetRef="Task_Raise"/>
+    <bpmn:sequenceFlow id="f1b" sourceRef="Start_Taken" targetRef="Task_Raise"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="Task_Raise" targetRef="Task_Triage"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="Task_Triage" targetRef="GW_Triage"/>
+    <bpmn:sequenceFlow id="f4dup" name="duplicate" sourceRef="GW_Triage" targetRef="End_Duplicate"/>
+    <bpmn:sequenceFlow id="f4w" name="to be weighed" sourceRef="GW_Triage" targetRef="Task_Recommend"/>
+    <bpmn:sequenceFlow id="f4d" name="already decided" sourceRef="GW_Triage" targetRef="Task_Decide"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="Task_Recommend" targetRef="GW_Disagree"/>
+    <bpmn:sequenceFlow id="f5y" name="yes" sourceRef="GW_Disagree" targetRef="Call_Adjudicate"/>
+    <bpmn:sequenceFlow id="f5n" name="no" sourceRef="GW_Disagree" targetRef="Task_Decide"/>
+    <bpmn:sequenceFlow id="f5a" sourceRef="Call_Adjudicate" targetRef="Task_Decide"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="Task_Decide" targetRef="Task_Clean"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="Task_Clean" targetRef="GW_Changes"/>
+    <bpmn:sequenceFlow id="f8no" name="no" sourceRef="GW_Changes" targetRef="End_DecidedNoChange"/>
+    <bpmn:sequenceFlow id="f8yes" name="yes" sourceRef="GW_Changes" targetRef="Task_Enact"/>
+    <bpmn:sequenceFlow id="f9" sourceRef="Task_Enact" targetRef="Task_Review"/>
+    <bpmn:sequenceFlow id="f10" sourceRef="Task_Review" targetRef="GW_QaPassed"/>
+    <bpmn:sequenceFlow id="f10f" name="failed" sourceRef="GW_QaPassed" targetRef="Task_Enact"/>
+    <bpmn:sequenceFlow id="f10p" name="passed" sourceRef="GW_QaPassed" targetRef="Task_Incorporate"/>
+    <bpmn:sequenceFlow id="f11" sourceRef="Task_Incorporate" targetRef="End_Closed"/>
+    <bpmn:sequenceFlow id="fw1" sourceRef="Start_Withdraw" targetRef="Task_Withdraw"/>
+    <bpmn:sequenceFlow id="fw2" sourceRef="Task_Withdraw" targetRef="End_Withdrawn"/>
+    <bpmn:sequenceFlow id="fr1" sourceRef="Start_ReadNewThread" targetRef="Task_ReadForThread"/>
+    <bpmn:sequenceFlow id="fr2" sourceRef="Task_ReadForThread" targetRef="End_ThreadBriefed"/>
+    <bpmn:sequenceFlow id="fp1" sourceRef="Start_ReadPublication" targetRef="Task_ReadForPublication"/>
+    <bpmn:sequenceFlow id="fp2" sourceRef="Task_ReadForPublication" targetRef="End_PublicationReviewed"/>
+    <bpmn:sequenceFlow id="fc1" sourceRef="Start_PrCites" targetRef="Task_CheckCitations"/>
+    <bpmn:sequenceFlow id="fc2" sourceRef="Task_CheckCitations" targetRef="End_PrChecked"/>
+  </bpmn:process>
+</bpmn:definitions>

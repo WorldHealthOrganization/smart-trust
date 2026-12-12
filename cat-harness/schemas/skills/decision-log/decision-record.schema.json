@@ -1,0 +1,462 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://litlfred.github.io/folio-assistant/cat-harness/skills/decision-log/decision-record.schema.json",
+  "title": "Decision record",
+  "description": "One decision of any kind, by a person, an agent or a gate, as an item of the decision log: what was decided, who took part, which alternatives were considered, what was debated, on whose authority, where the evidence is, and what it changed. A record is a todo kind: an OPEN record is a decision still to be taken, a CLOSED one has been decided, enacted, withdrawn, merged as a duplicate or superseded, so one list holds both. The lifecycle generalises the public-comment adjudication of folio-assistant-core (Process_PublicComment: ingest, triage, recommendation by a committee, decision by an editor, the edit by an author, change-set review). Reuse: options carry the columns of cat-harness-tools schemas/process/decision-request.ts (DecisionOptionSchema: does, pro, con, downstream, reversibility), here optional because a back-filled decision often records only the option taken; history entries carry the public-comment `history[]` shape (at, transition, by, task, note); a gate's outcome is the qa-review Decision (schemas/sdlc/qa-review.ts), cited in `sources`. Skill: skills/process/process-core/decision-log.md. Process: processes/process/decision-log.bpmn (Process_DecisionLog). A record also carries the todo/1.0.0 fields (summary, createdAt, tags, priority, origin), so the platform's todos state-viewer and boards read it as a todo kind with no viewer of its own.",
+  "type": "object",
+  "required": [
+    "$schema",
+    "id",
+    "status",
+    "kind",
+    "title",
+    "decides",
+    "participants",
+    "sources",
+    "history"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "identity": {
+      "type": "object",
+      "description": "A participant, provider-qualified as in the todo schema (github:litlfred, agent:coordinator, gate:kg-jsonld). `name` is the display name.",
+      "required": [
+        "id",
+        "kind",
+        "role"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "person",
+            "agent",
+            "script",
+            "committee"
+          ]
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "raiser",
+            "triager",
+            "recommender",
+            "decider",
+            "objector",
+            "relayer",
+            "enactor",
+            "reviewer"
+          ],
+          "description": "The generic role, abstracted from the public-comment lanes: raiser (feedback provider), triager (review coordinator), recommender (review committee), decider (editor), enactor (author), reviewer (change-set review). objector: argued against the outcome. relayer: carried the decider's answer from another place (e.g. a coordinator relaying a tap); a relayer is never the decider."
+        }
+      }
+    },
+    "ref": {
+      "type": "object",
+      "description": "A pointer to evidence or to a thing the decision changed. The verbatim wording of a decision stays at its source; the log holds the cleaned statement and points back.",
+      "required": [
+        "kind",
+        "ref"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "message",
+            "card",
+            "pull-request",
+            "issue",
+            "bean",
+            "file",
+            "commit",
+            "kg-node",
+            "ledger-row",
+            "decision",
+            "url"
+          ]
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id as the provider spells it: cmsg_…, #13227, qou-h0v1, a path, a block label, DR-0042."
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://"
+        },
+        "quote": {
+          "type": "string",
+          "description": "Optional verbatim excerpt kept for provenance. Views show the cleaned statement, not this."
+        },
+        "what": {
+          "type": "string",
+          "description": "Optional: what the decision did to it, or what it shows."
+        }
+      }
+    },
+    "option": {
+      "type": "object",
+      "required": [
+        "label"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "does": {
+          "type": "string"
+        },
+        "pro": {
+          "type": "string"
+        },
+        "con": {
+          "type": "string"
+        },
+        "downstream": {
+          "type": "string"
+        },
+        "reversibility": {
+          "type": "string"
+        },
+        "recommended": {
+          "type": "boolean"
+        },
+        "chosen": {
+          "type": "boolean"
+        },
+        "proposedBy": {
+          "type": "string",
+          "description": "Participant id."
+        }
+      }
+    }
+  },
+  "properties": {
+    "$schema": {
+      "const": "decision-record/1.0.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^DR-[0-9]{4,}$",
+      "description": "Stable, never reused. PRs and references cite it."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "raised",
+        "triaged",
+        "recommended",
+        "decided",
+        "enacted",
+        "closed",
+        "withdrawn",
+        "duplicate",
+        "superseded"
+      ],
+      "description": "Open: raised, triaged, recommended. Closed: decided, enacted, closed, withdrawn, duplicate, superseded. A status moves only along the transitions the skill lists, and each move is a history entry."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "ruling",
+        "working-instruction",
+        "standing-rule",
+        "editorial",
+        "research-direction",
+        "scope",
+        "adjudication",
+        "gate",
+        "agent-choice",
+        "public-comment",
+        "change-set",
+        "named-choice"
+      ],
+      "description": "What sort of decision. The process is the same for all of them. A change-set (a pull request, or a SMART-RA changeset/1.0.0 grouping comments into one edit) is an open decision until it is adjudicated: proposed = raised, discussing = recommended, editing = decided, merged = enacted, closed unmerged = withdrawn."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One cleaned line."
+    },
+    "decides": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The question, as what will differ depending on the answer."
+    },
+    "statement": {
+      "type": "string",
+      "description": "The outcome, cleaned: a faithful paraphrase with transcription errors fixed and no verbatim filler. Required once decided."
+    },
+    "context": {
+      "type": "string",
+      "description": "Why it came up. Markdown, links not names."
+    },
+    "topics": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Free topic tags, used to find the decisions a new thread must read."
+    },
+    "participants": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/identity"
+      }
+    },
+    "options": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/option"
+      },
+      "description": "Every alternative considered, the chosen one marked."
+    },
+    "debate": {
+      "type": "array",
+      "description": "Positions taken before the decision, by whom, with a source.",
+      "items": {
+        "type": "object",
+        "required": [
+          "by",
+          "position"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "by": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/definitions/ref"
+          }
+        }
+      }
+    },
+    "authority": {
+      "type": "string",
+      "enum": [
+        "own-tap",
+        "own-words",
+        "standing-rule",
+        "delegated",
+        "gate",
+        "unrecorded"
+      ],
+      "description": "How the decider's will is evidenced. own-tap: the decider tapped a card (cite it). own-words: wrote it (cite the message). standing-rule: applied under a recorded rule (cite the rule's record). delegated: an agent decided within a grant (cite the grant). gate: a mechanical check decided. unrecorded: back-filled with no surviving anchor."
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/ref"
+      }
+    },
+    "effects": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/ref"
+      },
+      "description": "What the decision changed: PRs, files, KG nodes, beans. A PR that enacts a decision lists the record id in its body, and the record lists the PR here."
+    },
+    "reversible": {
+      "type": "boolean"
+    },
+    "supersedes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^DR-[0-9]{4,}$"
+      }
+    },
+    "supersededBy": {
+      "type": "string",
+      "pattern": "^DR-[0-9]{4,}$"
+    },
+    "duplicateOf": {
+      "type": "string",
+      "pattern": "^DR-[0-9]{4,}$"
+    },
+    "raisedAt": {
+      "type": "string",
+      "description": "ISO date or date-time."
+    },
+    "decidedAt": {
+      "type": "string",
+      "description": "ISO date or date-time."
+    },
+    "history": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "at",
+          "transition",
+          "by"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "transition": {
+            "type": "string",
+            "enum": [
+              "raise",
+              "triage",
+              "recommend",
+              "decide",
+              "enact",
+              "review",
+              "close",
+              "withdraw",
+              "duplicate",
+              "supersede",
+              "reopen",
+              "backfill",
+              "clean",
+              "group",
+              "adjudicate",
+              "qa-pass",
+              "qa-fail"
+            ]
+          },
+          "by": {
+            "type": "string"
+          },
+          "task": {
+            "type": "string",
+            "description": "Process#Task, e.g. Process_DecisionLog#Task_Decide."
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^DR-[0-9]{4,}$"
+      },
+      "description": "Records this one answers together, as a change-set groups the comments it answers. Closing this record as enacted closes each member as enacted, citing this record."
+    },
+    "groupedIn": {
+      "type": "string",
+      "pattern": "^DR-[0-9]{4,}$",
+      "description": "The record (usually a change-set) that answers this one."
+    },
+    "outcome": {
+      "type": "string",
+      "description": "The closed-set code of the deciding process, e.g. for a reference: supports, partially-supports, does-not-support, wrong-reference, cannot-verify; for an adjudication: stands, scope, dispensation; for a gate: approve, request-changes, reject."
+    },
+    "milestone": {
+      "type": "string",
+      "description": "The milestone (a work-plan bean or tracker milestone id) this question belongs to. Every open question sits under one; closing the milestone means every record under it is closed."
+    },
+    "extensions": {
+      "type": "object",
+      "description": "Kind-specific columns a generated view needs verbatim (e.g. a named-choice row's group, statement markup and 'rests on' cell), so the table that is rendered from records reproduces the authored one. Never used for the decision itself."
+    },
+    "workItem": {
+      "type": "string",
+      "description": "The work item (bean) that carries this question in the work plan. Hierarchy and dependencies come from the work plan's own nesting (milestone -> epic -> item, parent and blocked_by), not from fields here."
+    },
+    "summary": {
+      "type": "string",
+      "description": "todo/1.0.0 field: same as title."
+    },
+    "createdAt": {
+      "type": "string",
+      "description": "todo/1.0.0 field."
+    },
+    "updatedAt": {
+      "type": "string"
+    },
+    "targetLabel": {
+      "type": "string",
+      "description": "todo/1.0.0 field: the KG node the question is about (block label, file, PR)."
+    },
+    "priority": {
+      "type": "string",
+      "description": "todo/1.0.0 field (TodoPriority)."
+    },
+    "origin": {
+      "type": "string",
+      "description": "todo/1.0.0 field (TodoOrigin): human or agent."
+    },
+    "comment": {
+      "type": "string"
+    },
+    "tags": {
+      "type": "object",
+      "description": "todo/1.0.0 KG tags (roles, processes, tasks, identities, references, artefacts), so a record is also a todo node and the todos viewer reads it."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "decided",
+              "enacted",
+              "closed"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "statement",
+          "authority",
+          "decidedAt"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "superseded"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "supersededBy"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "duplicate"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "duplicateOf"
+        ]
+      }
+    }
+  ]
+}
