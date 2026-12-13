@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  "Which blind round trip does this content get?" (GW_Method in
+  blind-round-trip.bpmn). The general process is the same for every kind of
+  agent-written content; the content kind selects the overlay: what the
+  checker reconstructs, and what the adjudicator compares it with.
+
+    contentKind   the kind of the artefact as its node declares it:
+                  "translation", "code", "narrative", or anything else
+
+  A kind with no rule here gets "none", which the process records as
+  could-not-decide: a missing round trip is never a pass. Adding a kind is
+  adding a row, with its checker_sees / checker_withheld / drift declared on
+  the criterion (untainted-verification).
+-->
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
+             id="Definitions_RoundTripMethod"
+             name="Round-trip method"
+             namespace="https://litlfred.github.io/folio-assistant/decisions">
+  <decision id="Decision_RoundTripMethod" name="Which blind round trip applies to this content?">
+    <decisionTable id="Table_RoundTripMethod" hitPolicy="FIRST">
+      <input id="In_Kind" label="the content kind">
+        <inputExpression id="Expr_Kind" typeRef="string"><text>contentKind</text></inputExpression>
+      </input>
+      <output id="Out_Method" name="method" typeRef="string" />
+      <rule id="Rule_Translation">
+        <description>Back-translation: the checker sees only the target text and writes it back in the source language; the adjudicator compares source with back-translation and never sees the target (Process_TranslationRoundTrip).</description>
+        <inputEntry id="IE_T"><text>"translation"</text></inputEntry>
+        <outputEntry id="OE_T"><text>"translation"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Code">
+        <description>Behaviour from code: the checker sees only the code (and its tests) and states what it does; the adjudicator compares that statement with the requirement or issue it was written for, and never reads the code.</description>
+        <inputEntry id="IE_C"><text>"code"</text></inputEntry>
+        <outputEntry id="OE_C"><text>"reconstruct"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Narrative">
+        <description>Claims from prose: the checker sees only the narrative and lists the claims it makes; the adjudicator compares the list with the outline, sources or statement it was written from, and never reads the prose.</description>
+        <inputEntry id="IE_N"><text>"narrative"</text></inputEntry>
+        <outputEntry id="OE_N"><text>"reconstruct"</text></outputEntry>
+      </rule>
+      <rule id="Rule_None">
+        <description>No round trip is defined for this kind yet: recorded as could-not-decide, never as a pass.</description>
+        <inputEntry id="IE_X"><text>-</text></inputEntry>
+        <outputEntry id="OE_X"><text>"none"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>
