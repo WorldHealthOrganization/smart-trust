@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  folio-assistant — structured submission.
+
+  Source of truth: this file. Its SVG and checklist are generated (bun run cat
+  render:bpmn, bun run cat bpmn:checklist); never hand-edit them.
+
+  Owner, 2026-12-10: "a common infrastructure for handling templates for
+  GitHub issue submission. It should be a process with a skill and IO
+  contract, and then GitHub issue is just the tool for submission."
+  The contract: folio-assistant-core/schemas/structured-submission.ts; the
+  kinds: schemas/submission-kinds.ts; the transport: the
+  structured-submission Tool (scripts/github-issue-transport.ts).
+  Skill: structured-submission.
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:bootstrap.processes="https://litlfred.github.io/bootstrap/v0/processes/ns/"
+                  xmlns:cat-harness.processes="https://litlfred.github.io/cat-harness/v0/processes/ns/"
+                  id="Definitions_StructuredSubmission"
+                  targetNamespace="https://litlfred.github.io/folio-assistant/workflows"
+                  exporter="folio-assistant" exporterVersion="1">
+  <bpmn:import namespace="https://litlfred.github.io/bootstrap/v0/processes/ns/" location="https://litlfred.github.io/bootstrap/v0/processes/ns.jsonld" importType="http://www.w3.org/ns/json-ld"/>
+  <bpmn:resource id="feedback-provider" name="Submitter (person or agent)"/>
+  <bpmn:resource id="submission-transport" name="Transport (Tool)"/>
+  <bpmn:resource id="submission-recorder" name="Recording workflow"/>
+
+  <bpmn:collaboration id="Collaboration_StructuredSubmission">
+    <bpmn:participant id="Participant_StructuredSubmission" name="Structured submission — one record, from whoever has it to the process that acts on it" processRef="Process_StructuredSubmission" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_StructuredSubmission" name="Structured submission" isExecutable="false">
+    <bpmn:documentation>Someone has a structured record for a folio&#x27;s process: feedback on a block, a review of a reference, a translation review. This is how it reaches that process, whatever the kind. The record is captured against its kind&#x27;s contract (the kind&#x27;s Zod schema, published as JSON Schema), checked before it leaves, carried by a transport (today GitHub issues: a prefilled issue from a page, gh issue create from an agent, or the kind&#x27;s issue form on GitHub), read back off the transport into the same record, and handed to the process the kind is bound to (review-binding.ts), with who filed it read from the transport, never from the record. The transport is a Tool and only a Tool: nothing here depends on it being GitHub.</bpmn:documentation>
+    <bpmn:laneSet id="Process_StructuredSubmission_LaneSet">
+      <bpmn:lane id="Lane_Submitter" name="Submitter (person or agent)" partitionElementRef="feedback-provider">
+        <bpmn:documentation>Whoever holds the record: a reader on a document page, a reviewer, an agent working a review. They fill the kind&#x27;s fields; the page, the Tool or the form shapes them, and nothing they write in the free text changes the record.</bpmn:documentation>
+        <bpmn:flowNodeRef>Start_Record</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Capture</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Valid</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Fix</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Transport" name="Transport (Tool)" partitionElementRef="submission-transport">
+        <bpmn:documentation>The structured-submission Tool: GitHub issues today. It carries the record and reports who filed it and when (author_association, never the body). It decides nothing.</bpmn:documentation>
+        <bpmn:flowNodeRef>Task_Submit</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Recorder" name="Recording workflow" partitionElementRef="submission-recorder">
+        <bpmn:documentation>The workflow listening for the kind&#x27;s label. It reads the record back, refuses what does not validate with the reason on the issue, and hands what does to the kind&#x27;s process.</bpmn:documentation>
+        <bpmn:flowNodeRef>Task_ReadBack</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Readable</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Refused</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Handover</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Handed</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_Record" name="A record to hand over">
+      <bpmn:documentation>A person or an agent has something of a declared kind to tell a folio&#x27;s process.</bpmn:documentation>
+      <bpmn:outgoing>SS01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="Task_Capture" name="Capture the record against its kind">
+      <bpmn:documentation>Fill the kind&#x27;s fields: from a page (which prefills the block, the source and the passage selected in a PDF), from the kind&#x27;s issue form on GitHub, or as JSON for the Tool. The kind&#x27;s schema is the IO contract; its summary is what a person reads above the record.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="structured-submission"/><cat-harness.processes:fulfilment kinds="person agent" reason="a reader and an agent submit alike; a script has nothing to say here"/></bpmn:extensionElements>
+      <bpmn:incoming>SS01</bpmn:incoming>
+      <bpmn:outgoing>SS02</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="GW_Valid" name="Does it meet the kind&#x27;s contract?">
+      <bpmn:documentation>Computable: the kind&#x27;s schema parses it or it does not. A page and the Tool check before sending, so the reason is given where it can still be fixed.</bpmn:documentation>
+      <bpmn:incoming>SS02</bpmn:incoming>
+      <bpmn:outgoing>SS03</bpmn:outgoing>
+      <bpmn:outgoing>SS04</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_Submit" name="Submit through the transport">
+      <bpmn:documentation>A prefilled new issue (copy-then-open past the URL limit), gh issue create with the body in a file, or the kind&#x27;s form. The body is the summary, then the record in a json &lt;kind&gt; fence; only the fence is authoritative.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="structured-submission"/></bpmn:extensionElements>
+      <bpmn:incoming>SS03</bpmn:incoming>
+      <bpmn:outgoing>SS05</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_ReadBack" name="Read the record and its filer back">
+      <bpmn:documentation>fromIssueEvent: the kind from the label or title, the record from its fence or, for a form filed on GitHub, from the form&#x27;s sections through the same field paths, and the filer from author_association.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="structured-submission"/></bpmn:extensionElements>
+      <bpmn:incoming>SS05</bpmn:incoming>
+      <bpmn:outgoing>SS06</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="GW_Readable" name="Readable as its kind?">
+      <bpmn:documentation>The same schema again, on what arrived: an edited issue can break what the page sent.</bpmn:documentation>
+      <bpmn:incoming>SS06</bpmn:incoming>
+      <bpmn:outgoing>SS07</bpmn:outgoing>
+      <bpmn:outgoing>SS08</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="End_Refused" name="Refused, with the reason on the issue">
+      <bpmn:documentation>Nothing is recorded; the issue says what to correct, and an edit is read again.</bpmn:documentation>
+      <bpmn:incoming>SS08</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:task id="Task_Handover" name="Hand it to the kind&#x27;s process">
+      <bpmn:documentation>The process the kind is bound to in review-binding.ts: reference-adjudication.bpmn for bib-review, contributor-feedback.bpmn or public-comment.bpmn for block-feedback, the harness&#x27;s translation-review-adjudication.bpmn for translation-adjudication. check-review-bindings fails a content kind with no such binding.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="structured-submission"/></bpmn:extensionElements>
+      <bpmn:incoming>SS07</bpmn:incoming>
+      <bpmn:outgoing>SS09</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="End_Handed" name="With the process that acts on it">
+      <bpmn:incoming>SS09</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_Fix" name="Corrected before it is sent">
+      <bpmn:incoming>SS04</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="SS01" sourceRef="Start_Record" targetRef="Task_Capture"/>
+    <bpmn:sequenceFlow id="SS02" sourceRef="Task_Capture" targetRef="GW_Valid"/>
+    <bpmn:sequenceFlow id="SS03" name="yes" sourceRef="GW_Valid" targetRef="Task_Submit"/>
+    <bpmn:sequenceFlow id="SS04" name="no: the reason is shown" sourceRef="GW_Valid" targetRef="End_Fix"/>
+    <bpmn:sequenceFlow id="SS05" sourceRef="Task_Submit" targetRef="Task_ReadBack"/>
+    <bpmn:sequenceFlow id="SS06" sourceRef="Task_ReadBack" targetRef="GW_Readable"/>
+    <bpmn:sequenceFlow id="SS07" name="yes" sourceRef="GW_Readable" targetRef="Task_Handover"/>
+    <bpmn:sequenceFlow id="SS08" name="no" sourceRef="GW_Readable" targetRef="End_Refused"/>
+    <bpmn:sequenceFlow id="SS09" sourceRef="Task_Handover" targetRef="End_Handed"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_StructuredSubmission">
+    <bpmndi:BPMNPlane id="BPMNPlane_StructuredSubmission" bpmnElement="Collaboration_StructuredSubmission">
+      <bpmndi:BPMNShape id="Participant_StructuredSubmission_di" bpmnElement="Participant_StructuredSubmission" isHorizontal="true">
+        <dc:Bounds x="100" y="80" width="1630" height="510"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Submitter_di" bpmnElement="Lane_Submitter" isHorizontal="true">
+        <dc:Bounds x="130" y="80" width="1600" height="170"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Transport_di" bpmnElement="Lane_Transport" isHorizontal="true">
+        <dc:Bounds x="130" y="250" width="1600" height="170"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Recorder_di" bpmnElement="Lane_Recorder" isHorizontal="true">
+        <dc:Bounds x="130" y="420" width="1600" height="170"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_Record_di" bpmnElement="Start_Record">
+        <dc:Bounds x="272" y="147" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="232" y="188" width="116" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Capture_di" bpmnElement="Task_Capture">
+        <dc:Bounds x="405" y="125" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GW_Valid_di" bpmnElement="GW_Valid" isMarkerVisible="true">
+        <dc:Bounds x="615" y="140" width="50" height="50"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="575" y="195" width="130" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Submit_di" bpmnElement="Task_Submit">
+        <dc:Bounds x="755" y="295" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ReadBack_di" bpmnElement="Task_ReadBack">
+        <dc:Bounds x="930" y="465" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GW_Readable_di" bpmnElement="GW_Readable" isMarkerVisible="true">
+        <dc:Bounds x="1140" y="480" width="50" height="50"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1100" y="535" width="130" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Refused_di" bpmnElement="End_Refused">
+        <dc:Bounds x="1322" y="537" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1282" y="578" width="116" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Handover_di" bpmnElement="Task_Handover">
+        <dc:Bounds x="1280" y="435" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Handed_di" bpmnElement="End_Handed">
+        <dc:Bounds x="1497" y="457" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1457" y="498" width="116" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Fix_di" bpmnElement="End_Fix">
+        <dc:Bounds x="797" y="192" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="757" y="233" width="116" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="SS01_di" bpmnElement="SS01">
+        <di:waypoint x="308" y="165"/>
+        <di:waypoint x="405" y="165"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SS02_di" bpmnElement="SS02">
+        <di:waypoint x="525" y="165"/>
+        <di:waypoint x="615" y="165"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SS03_di" bpmnElement="SS03">
+        <di:waypoint x="665" y="165"/>
+        <di:waypoint x="710" y="165"/>
+        <di:waypoint x="710" y="335"/>
+        <di:waypoint x="755" y="335"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="718" y="317" width="30" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SS04_di" bpmnElement="SS04">
+        <di:waypoint x="665" y="165"/>
+        <di:waypoint x="731" y="165"/>
+        <di:waypoint x="731" y="210"/>
+        <di:waypoint x="797" y="210"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="739" y="192" width="161" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SS05_di" bpmnElement="SS05">
+        <di:waypoint x="875" y="335"/>
+        <di:waypoint x="902.5" y="335"/>
+        <di:waypoint x="902.5" y="505"/>
+        <di:waypoint x="930" y="505"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SS06_di" bpmnElement="SS06">
+        <di:waypoint x="1050" y="505"/>
+        <di:waypoint x="1140" y="505"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SS07_di" bpmnElement="SS07">
+        <di:waypoint x="1190" y="505"/>
+        <di:waypoint x="1235" y="505"/>
+        <di:waypoint x="1235" y="475"/>
+        <di:waypoint x="1280" y="475"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1243" y="457" width="30" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SS08_di" bpmnElement="SS08">
+        <di:waypoint x="1190" y="505"/>
+        <di:waypoint x="1256" y="505"/>
+        <di:waypoint x="1256" y="555"/>
+        <di:waypoint x="1322" y="555"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1264" y="537" width="30" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SS09_di" bpmnElement="SS09">
+        <di:waypoint x="1400" y="475"/>
+        <di:waypoint x="1497" y="475"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
