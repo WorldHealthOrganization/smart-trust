@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:bootstrap.processes="https://litlfred.github.io/bootstrap/v0/processes/ns/"
+                  xmlns:cat-harness.processes="https://litlfred.github.io/cat-harness/v0/processes/ns/"
+                  id="Definitions_Process_VisualBusinessDiagram" targetNamespace="https://litlfred.github.io/folio-assistant/workflows"
+                  exporter="folio-assistant" exporterVersion="1">
+  <bpmn:import namespace="https://litlfred.github.io/bootstrap/v0/processes/ns/" location="https://litlfred.github.io/bootstrap/v0/processes/ns.jsonld" importType="http://www.w3.org/ns/json-ld"/>
+  <bpmn:resource id="authoring-agent" name="Authoring agent"/>
+  <bpmn:resource id="build-pipeline" name="Build pipeline"/>
+  <bpmn:collaboration id="Collaboration_Process_VisualBusinessDiagram">
+    <bpmn:participant id="Participant_Process_VisualBusinessDiagram" name="Draw a business diagram" processRef="Process_VisualBusinessDiagram"/>
+  </bpmn:collaboration>
+  <bpmn:process id="Process_VisualBusinessDiagram" name="Draw a business diagram" isExecutable="false">
+    <bpmn:documentation>The business-diagram subprocess of Process_VisualDevelopment: a BPMN process, a DMN table, an ArchiMate view, a value chain or a data model. The model is the source and the picture is a rendering of it, so the model is written and validated before anything is drawn. A redrawn figure keeps the original's coordinates; an auto-layout tool is a rendering, never the source (figure-rebuild). It fills the meta-process's generate-and-check slot only. Operating skills: visual-development (section Business diagrams) and figure-rebuild.</bpmn:documentation>
+    <bpmn:extensionElements>
+      <cat-harness.processes:policy enforcement="advisory"/>
+    </bpmn:extensionElements>
+    <bpmn:laneSet id="LaneSet_Process_VisualBusinessDiagram">
+      <bpmn:lane id="Lane_Designer" name="Visual designer (agent)" partitionElementRef="authoring-agent">
+        <bpmn:documentation>Writes the model and lays it out. The caller's panel, not this lane, judges whether the diagram serves the need.</bpmn:documentation>
+        <bpmn:flowNodeRef>Start_BusinessSpec</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Model</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Layout</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_LayoutCheck</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_LayoutOk</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_BusinessReady</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Build" name="Build pipeline" partitionElementRef="build-pipeline">
+        <bpmn:documentation>Validates the model and renders it, so a diagram that does not parse never reaches review.</bpmn:documentation>
+        <bpmn:flowNodeRef>Task_ValidateModel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_ModelValid</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_RenderDiagram</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_BusinessSpec" name="Spec written, kind business diagram">
+      <bpmn:documentation>Entered from Which kind? with `need` and `spec` in hand.</bpmn:documentation>
+      <bpmn:outgoing>B01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="Task_Model" name="Write the model">
+      <bpmn:documentation>Pick the notation by what the visual draws (figure-rebuild, step 2): a workflow is BPMN, a rule is DMN, actors and systems are ArchiMate, classes are an FSH logical model. Every label is a glossary term; every BPMN task names the skill it runs.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+        <bootstrap.processes:skill ref="figure-rebuild"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>B01</bpmn:incoming>
+      <bpmn:incoming>B04</bpmn:incoming>
+      <bpmn:outgoing>B02</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:serviceTask id="Task_ValidateModel" name="Validate the model">
+      <bpmn:documentation>Schema validation and the notation's own linter: for BPMN the process checks (`bun run cat check:process-bindings`, `check:process-documentation`), for DMN `dmn:report`, for ArchiMate `archimate:validate`, for FSH SUSHI with no errors.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>B02</bpmn:incoming>
+      <bpmn:outgoing>B03</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="GW_ModelValid" name="Model valid?">
+      <bpmn:documentation>`no` returns to Task_Model. `yes` goes to layout.</bpmn:documentation>
+      <bpmn:incoming>B03</bpmn:incoming>
+      <bpmn:outgoing>B04</bpmn:outgoing>
+      <bpmn:outgoing>B05</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="Task_Layout" name="Lay out two or more candidates">
+      <bpmn:documentation>Coordinates in the model's own diagram interchange (`bpmndi`, Archi bounds). A redraw takes them from the original. Candidates differ in reading direction, lane order or grouping, never in what the model says.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+        <bootstrap.processes:skill ref="figure-rebuild"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>B05</bpmn:incoming>
+      <bpmn:incoming>B09</bpmn:incoming>
+      <bpmn:outgoing>B06</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:serviceTask id="Task_RenderDiagram" name="Render from the model">
+      <bpmn:documentation>The SVG is generated from the model (`bun run cat render:bpmn`, the ArchiMate pages), never hand-edited.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>B06</bpmn:incoming>
+      <bpmn:outgoing>B07</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_LayoutCheck" name="Check layout and labels">
+      <bpmn:documentation>No crossing a reordering would remove, no label over a line, loops drawn back against the reading direction, every `mustShow` element present; a redraw is compared side by side with its original.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+        <bootstrap.processes:skill ref="rendered-verification"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>B07</bpmn:incoming>
+      <bpmn:outgoing>B08</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="GW_LayoutOk" name="Layout checks pass?">
+      <bpmn:documentation>`no` returns to Task_Layout. `yes` returns the candidates to the caller.</bpmn:documentation>
+      <bpmn:incoming>B08</bpmn:incoming>
+      <bpmn:outgoing>B09</bpmn:outgoing>
+      <bpmn:outgoing>B10</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="End_BusinessReady" name="Candidates ready">
+      <bpmn:documentation>The caller runs the generic checks and the panel.</bpmn:documentation>
+      <bpmn:incoming>B10</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="B01" sourceRef="Start_BusinessSpec" targetRef="Task_Model"/>
+    <bpmn:sequenceFlow id="B02" sourceRef="Task_Model" targetRef="Task_ValidateModel"/>
+    <bpmn:sequenceFlow id="B03" sourceRef="Task_ValidateModel" targetRef="GW_ModelValid"/>
+    <bpmn:sequenceFlow id="B04" sourceRef="GW_ModelValid" targetRef="Task_Model" name="no"/>
+    <bpmn:sequenceFlow id="B05" sourceRef="GW_ModelValid" targetRef="Task_Layout" name="yes"/>
+    <bpmn:sequenceFlow id="B06" sourceRef="Task_Layout" targetRef="Task_RenderDiagram"/>
+    <bpmn:sequenceFlow id="B07" sourceRef="Task_RenderDiagram" targetRef="Task_LayoutCheck"/>
+    <bpmn:sequenceFlow id="B08" sourceRef="Task_LayoutCheck" targetRef="GW_LayoutOk"/>
+    <bpmn:sequenceFlow id="B09" sourceRef="GW_LayoutOk" targetRef="Task_Layout" name="no"/>
+    <bpmn:sequenceFlow id="B10" sourceRef="GW_LayoutOk" targetRef="End_BusinessReady" name="yes"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Process_VisualBusinessDiagram">
+    <bpmndi:BPMNPlane id="Plane_Process_VisualBusinessDiagram" bpmnElement="Collaboration_Process_VisualBusinessDiagram">
+      <bpmndi:BPMNShape id="Shape_Participant_Process_VisualBusinessDiagram" bpmnElement="Participant_Process_VisualBusinessDiagram" isHorizontal="true">
+        <dc:Bounds x="60" y="60" width="1580" height="400"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Designer" bpmnElement="Lane_Designer" isHorizontal="true">
+        <dc:Bounds x="90" y="60" width="1550" height="200"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Build" bpmnElement="Lane_Build" isHorizontal="true">
+        <dc:Bounds x="90" y="260" width="1550" height="200"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Start_BusinessSpec" bpmnElement="Start_BusinessSpec">
+        <dc:Bounds x="232" y="142" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Model" bpmnElement="Task_Model">
+        <dc:Bounds x="340" y="120" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_ValidateModel" bpmnElement="Task_ValidateModel">
+        <dc:Bounds x="490" y="320" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_ModelValid" bpmnElement="GW_ModelValid" isMarkerVisible="true">
+        <dc:Bounds x="675" y="335" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Layout" bpmnElement="Task_Layout">
+        <dc:Bounds x="790" y="120" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_RenderDiagram" bpmnElement="Task_RenderDiagram">
+        <dc:Bounds x="940" y="320" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_LayoutCheck" bpmnElement="Task_LayoutCheck">
+        <dc:Bounds x="1090" y="120" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_LayoutOk" bpmnElement="GW_LayoutOk" isMarkerVisible="true">
+        <dc:Bounds x="1275" y="135" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_BusinessReady" bpmnElement="End_BusinessReady">
+        <dc:Bounds x="1432" y="142" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_B01" bpmnElement="B01">
+        <di:waypoint x="268" y="160"/>
+        <di:waypoint x="340" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_B02" bpmnElement="B02">
+        <di:waypoint x="400" y="200"/>
+        <di:waypoint x="400" y="360"/>
+        <di:waypoint x="490" y="360"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_B03" bpmnElement="B03">
+        <di:waypoint x="610" y="360"/>
+        <di:waypoint x="675" y="360"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_B04" bpmnElement="B04">
+        <di:waypoint x="700" y="385"/>
+        <di:waypoint x="700" y="440"/>
+        <di:waypoint x="400" y="440"/>
+        <di:waypoint x="400" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_B05" bpmnElement="B05">
+        <di:waypoint x="700" y="335"/>
+        <di:waypoint x="700" y="160"/>
+        <di:waypoint x="790" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_B06" bpmnElement="B06">
+        <di:waypoint x="850" y="200"/>
+        <di:waypoint x="850" y="360"/>
+        <di:waypoint x="940" y="360"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_B07" bpmnElement="B07">
+        <di:waypoint x="1000" y="320"/>
+        <di:waypoint x="1000" y="160"/>
+        <di:waypoint x="1090" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_B08" bpmnElement="B08">
+        <di:waypoint x="1210" y="160"/>
+        <di:waypoint x="1275" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_B09" bpmnElement="B09">
+        <di:waypoint x="1300" y="135"/>
+        <di:waypoint x="1300" y="85"/>
+        <di:waypoint x="850" y="85"/>
+        <di:waypoint x="850" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_B10" bpmnElement="B10">
+        <di:waypoint x="1325" y="160"/>
+        <di:waypoint x="1432" y="160"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
