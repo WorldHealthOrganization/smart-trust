@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  "Is this before/after preview ready to show?" (GW_Ready in
+  before-after-preview.bpmn). Both inputs are measured, not judged:
+
+    shotsAligned    "yes" when scrollY and the reference element's top are
+                    equal in the before and the after shot (skill
+                    before-after-preview §2), else "no"
+    countHasMethod  "yes" when the k-of-n count is recorded with its method,
+                    step size and viewport, and the method was tried on a
+                    known positive and a known negative (§3), else "no"
+
+  Misaligned shots compare two moments, not two versions, so they are retaken
+  before anything else is looked at.
+-->
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
+             id="Definitions_PreviewCheck"
+             name="Preview check"
+             namespace="https://litlfred.github.io/folio-assistant/decisions">
+  <decision id="Decision_PreviewCheck" name="Is the before/after preview ready to show?">
+    <decisionTable id="Table_PreviewCheck" hitPolicy="FIRST">
+      <input id="In_Aligned" label="the two shots line up">
+        <inputExpression id="Expr_Aligned" typeRef="string"><text>shotsAligned</text></inputExpression>
+      </input>
+      <input id="In_Method" label="the count carries a validated method">
+        <inputExpression id="Expr_Method" typeRef="string"><text>countHasMethod</text></inputExpression>
+      </input>
+      <output id="Out_Next" name="next" typeRef="string" />
+      <rule id="Rule_Recapture">
+        <description>The shots do not line up: retake them. Do not caption around the mismatch.</description>
+        <inputEntry id="IE_R1"><text>"no"</text></inputEntry>
+        <inputEntry id="IE_R2"><text>-</text></inputEntry>
+        <outputEntry id="OE_R"><text>"recapture"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Measure">
+        <description>The pictures are fair but there is no count with a validated method: measure.</description>
+        <inputEntry id="IE_M1"><text>"yes"</text></inputEntry>
+        <inputEntry id="IE_M2"><text>"no"</text></inputEntry>
+        <outputEntry id="OE_M"><text>"measure"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Publish">
+        <description>Fair pictures and a count with its method: publish.</description>
+        <inputEntry id="IE_P1"><text>"yes"</text></inputEntry>
+        <inputEntry id="IE_P2"><text>"yes"</text></inputEntry>
+        <outputEntry id="OE_P"><text>"publish"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>
