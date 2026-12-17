@@ -1,33 +1,114 @@
+### What is the GDHCN?
 
-### Summary
-  
-  
-<a name="scope">  </a>
-
+<a name="summary"> </a>
+<a name="scope"> </a>
 <a name="Overview"> </a>
 
-    
-<p>
-      This guide describes the specifications and on-boarding procedures for WHO's Global Digital Health Certification Network (GDHCN).  The GDHCN is a mechanism to support verification of health documents and certifications that are exchanged between participants of the GDHCN.  These health certifications may include COVID-19 certificates, routine immunization cards, and home-based records consistent with International Patient Summary standards. This mechanism provides means of harmonizing global health protocol standards and establishing a system for recognition of digital certificates for continuity of care and at point of entry.  The GDHCN is designed to leverage existing investments by jurisdictions that were made under the COVID-19 response and provide the digital health infrastructure needed for resiliency in future epidemic and pandemic responses.
-    </p>
+{% include discover-cards.html %}
 
+The WHO Global Digital Health Certification Network (GDHCN) helps participating countries and organizations verify and securely exchange digital health certificates using open standards. For example, a verifier in one jurisdiction can check the digital signature on a certificate issued by a participant in another. The network does not give WHO access to the contents of individual certificates issued by participants.
 
-    
-<p>
-      The GDHCN is a digital reflection of the trust WHO already has with Member States. The GDHCN is a digital trust network is based on proven <a href="concepts.html"> concepts</a> which are used to describe the specifications and mechanisms for establishing trust, which allow eligible participants to establish new <a href="concepts.html#trust-domain">trust domains</a> for exchange of verifiable digital health records. Eligible participants of the trust network may apply to join by following an <a href="concepts_onboarding.html">on-boarding process</a>.   The GDHCN is operated under the <a href="GDHCN_Administrative_and_Operational_Framework.pdf">GDHCN Administrative and Operational Framework</a>.
-    </p>
+#### Find your next step
 
+<div class="gdhcn-cards gdhcn-cards-3" markdown="1">
+<div class="gdhcn-card" markdown="1">
 
-<div style="display:block">
+<strong class="gdhcn-card-title">I work on policy or governance</strong>
+
+Review who can participate, the Terms of Participation and the rules for Trust Domains.
+
+[Read the Administrative and Operational Framework](GDHCN_Administrative_and_Operational_Framework.pdf)
+
+</div>
+<div class="gdhcn-card" markdown="1">
+
+<strong class="gdhcn-card-title">I lead a project and want to join</strong>
+
+Participation is voluntary. Learn how to submit a Letter of Application and what your team needs to prepare.
+
+[View the onboarding process](concepts_onboarding.html)
+
+</div>
+<div class="gdhcn-card" markdown="1">
+
+<strong class="gdhcn-card-title">I build or operate a system</strong>
+
+Learn how the gateway works and what your technical team needs to prepare for connection.
+
+[Open the technical onboarding checklist](concepts_onboarding_checklist.html)
+
+[View the Trust Network Gateway architecture](trust_network_gateway_architecture.html)
+
+</div>
+</div>
+
+#### How a certificate is verified
+
+<div class="gdhcn-figure">
 <figure>
-{% include trust-network-figure.html %}
-<figcaption>Trust Network</figcaption>
+{% include verification-flow.svg %}
+<figcaption>The certificate and the public key reach the verifier by two different paths</figcaption>
+</figure>
+</div>
 
-</figure></div>
+The holder presents the certificate to the verifier, and the Trust Network Gateway makes the issuer's public key available. The certificate itself does not pass through the gateway.
+
+1. **Issuer**: a participating organization issues and digitally signs a health certificate.
+2. **Certificate**: the holder presents the certificate to the verifier when needed.
+3. **Trust Network Gateway**: participants make public keys available through the gateway so verifiers can check certificate signatures.
+4. **Verifier**: the verifier uses the issuer's public key to check the certificate's signature and applies the rules relevant to the use case.
 
 {% if page.lang and page.lang != "en" %}{% assign game_lang = "?lang=" | append: page.lang %}{% endif %}
 
-To try onboarding hands-on, play [*Join the Network*](https://worldhealthorganization.github.io/smart-trust/en/cat-harness/apps/onboarding-game/{{game_lang}}), a simulation in which a sample country onboards to the GDHCN one choice at a time, following the [onboarding processes](https://worldhealthorganization.github.io/smart-trust/concepts_onboarding_process_full.html).
+#### See practical examples
+
+<div class="gdhcn-cards gdhcn-cards-2" markdown="1">
+<div class="gdhcn-card" markdown="1">
+
+<span class="gdhcn-label">Demonstrator</span>
+
+<strong class="gdhcn-card-title">[Cross-country immunization demonstration](https://worldhealthorganization.github.io/smart-trust-demo/)</strong>
+
+Follow four journeys showing how people and systems interact in a cross-border immunization scenario.
+
+</div>
+<div class="gdhcn-card" markdown="1">
+
+<span class="gdhcn-label">Implementation guide</span>
+
+<strong class="gdhcn-card-title">[GDHCN Personal Health Wallet](https://litlfred.github.io/smart-trust-phw/)</strong>
+
+Explore the specifications for using a personal health wallet in the GDHCN trust network.
+
+</div>
+<div class="gdhcn-card" markdown="1">
+
+<span class="gdhcn-label">Implementation guide</span>
+
+<strong class="gdhcn-card-title">[SMART Verifiable IPS for Pilgrimage](https://worldhealthorganization.github.io/smart-ips-pilgrimage/)</strong>
+
+Explore how a verifiable International Patient Summary can support continuity of care during Hajj and other pilgrimages.
+
+</div>
+<div class="gdhcn-card" markdown="1">
+
+<span class="gdhcn-label">Implementation guide</span>
+
+<strong class="gdhcn-card-title">[Pan-American Highway for Digital Health (PH4H)](https://worldhealthorganization.github.io/smart-ph4h/)</strong>
+
+Explore digital health use cases in the Americas.
+
+</div>
+<div class="gdhcn-card" markdown="1">
+
+<span class="gdhcn-label">Interactive simulation</span>
+
+<strong class="gdhcn-card-title">[GDHCN onboarding game](https://worldhealthorganization.github.io/smart-trust/en/cat-harness/apps/onboarding-game/{{game_lang}})</strong>
+
+Take the role of a country team and work through the steps to join the GDHCN, one decision at a time.
+
+</div>
+</div>
 
 #### Background &amp; Purpose
 <a name="Background"> </a>
