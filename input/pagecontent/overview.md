@@ -110,62 +110,7 @@ Take the role of a country team and work through the steps to join the GDHCN, on
 </div>
 </div>
 
-#### Background &amp; Purpose
-<a name="Background"> </a>
-    
-    
-<p>
-      In response to COVID-19, Governments and organizations across the world have developed and adopted standards and technologies to create, present, and verify digital vaccination and test credentials. However, a global technical framework to enable convenient use and interoperability of these credentials between systems – while also allowing domestic autonomy over their use – does not exist yet and is critically needed.      
-    </p>
-
-    
-<p>
-      The WHO Global Digital Health Certification Network is a collection of components that are used to verify interoperable digital health documents or certificates.  This system of comprised of three main features:
-    </p>
-
-    
-<ul>
-      <li>A collection of well defined digital health documents that are issued and verified by members of the GDHCN </li>
-      <li>A Public Key Infrastructure (PKI) that is used for the publishing and distribution of public keys used for verification of digital signatures of the digital health documents.
-      </li>
-
-      <li>A Knowledge Library used to maintain metadata including terminology codings, product codes and business rules that are used to provide semantic interoperability of these digital health documents</li></ul>
-
-
-
-    
-    
-<p>In addition to verifying and validating COVID-19 certificates, a global digital health trust network such as the GDHCN can:</p>
-
-    
-<ul class="">
-        <li>Establish trust of digitally signed clinical algorithms published by WHO through the SMART Guidelines work.</li>
-        <li>Allow for a global product catalogue of trusted medical products and devices.</li>
-        <li>Ensure information about a patient can be accessed and trusted regardless of one is in the world.</li>
-        <li>Support health systems resiliency to address future outbreaks in a world.</li>
-        <li>Empower individuals to manage their own health and well-being.</li>
-    </ul>
-
-
-    
-<p>The interoperable exchange of health information in a trusted environment is a complex task with an increasingly large number of stakeholders (e.g. public health agencies, accredited labs, border control organizations, institutions authorized to verify) that need to ensure that data is transferred safely and securely, that the health content is interoperable, and that information is understandable and actionable. This guide details how to utilize a global technical framework to allow interoperability of health credentials between
-systems, while preserving domestic autonomy over their use. </p>
-
-
-    
-<p>Achieving global interoperability of health certificates does not require that all jurisdictions use the same standard. Interoperability can also be achieved when there are pre-arranged mechanisms in place so that certificates issued by one jurisdiction are accepted in another. A number of services and technical artifacts have been developed to address particular criteria for establishing interoperability and a system of trust including:</p>
-
-    
-<ul class="">
-        <li>Data models, transformations and vocabulary definitions that allow exchange of health data between various standards formats, preserving a jurisdiction's autonomy regarding domestic processes while allowing re-issuance and mutual recognition of credentials between jurisdictions</li>
-        <li>Standard specifications for exchanging public keys between various networks for verifying digital signatures on health credentials</li>
-        <li>A global trust registry and federated public key infrastructure solution that provides technical interoperability and technical governance between regional trust networks</li>
-        <li>Workflows for creating, sharing and executing business rules that evaluate public health policies against health data for cross-border or port of entry requirements</li>
-        <li>Open source tools and technical guidance to reduce the burden of implementing the technical infrastructure to participate in the federated trust network, including open source trust network infrastructure for jurisdictions to implement their own regional trust networks</li>
-    </ul>
-
-    
-##### Circular letter to Member States
+#### Circular letter to Member States
 On Friday, September 29, 2023, WHO’s Director General sent a circular letter to all Member States encouraging participation in the GDHCN.
 
 * <a href="C.L.38.2023%20(Global%20Digital%20Health%20Certification%20Network)%20Arabic.pdf">C.L.38.2023 (Global Digital Health Certification Network) - Arabic</a>
