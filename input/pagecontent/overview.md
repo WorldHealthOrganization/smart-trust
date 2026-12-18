@@ -120,28 +120,6 @@ On Friday, September 29, 2023, WHO’s Director General sent a circular letter t
 * <a href="C.L.38.2023%20(Global%20Digital%20Health%20Certification%20Network)%20Russian.pdf">C.L.38.2023 (Global Digital Health Certification Network) - Russian</a>
 * <a href="C.L.38.2023%20(Global%20Digital%20Health%20Certification%20Network)%20Spanish.pdf">C.L.38.2023 (Global Digital Health Certification Network) - Spanish</a>
 
-#### Audience
-<a name="Audience"> </a>
-
-    
-<p>This guide describes expected workflows for potential actors in a trust ecosystem, namely:</p>
-
-    
-<ul class="">
-        <li>Issuers that provide verifiable health credentials to individuals,</li>
-        <li>Verifiers that consume verifiable health credentials provided by individuals, and</li>
-        <li>Trust Networks that establish trust relationships and policies between issuers and verifiers.</li>
-    </ul>
-
-    
-<p>The audience for this guide includes decision makers, analysts and technical assets at potential individual issuers,
-existing trust networks or potential verifiers who may participate in the federated trust network. Stakeholders include Member States, regional networks, and standards development organizations.</p>
-
-
-
-
-
-  
 #### Participants
  
 <a name="participants"> </a>
