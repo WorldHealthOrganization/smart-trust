@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:bootstrap.processes="https://litlfred.github.io/bootstrap/v0/processes/ns/"
+                  xmlns:cat-harness.processes="https://litlfred.github.io/cat-harness/v0/processes/ns/"
+                  id="Definitions_CodeStrangulation" targetNamespace="https://litlfred.github.io/folio-assistant/workflows"
+                  exporter="folio-assistant" exporterVersion="1">
+  <bpmn:import namespace="https://litlfred.github.io/bootstrap/v0/processes/ns/" location="https://litlfred.github.io/bootstrap/v0/processes/ns.jsonld" importType="http://www.w3.org/ns/json-ld"/>
+  <bpmn:resource id="authoring-agent" name="Authoring agent"/>
+  <bpmn:resource id="user" name="User"/>
+  <bpmn:resource id="merge-steward" name="Merge steward"/>
+  <bpmn:collaboration id="Collaboration_CodeStrangulation">
+    <bpmn:participant id="Participant_CodeStrangulation" name="Code strangulation: move a backlog across a line that only drains" processRef="Process_CodeStrangulation"/>
+  </bpmn:collaboration>
+  <bpmn:process id="Process_CodeStrangulation" name="Code strangulation: move a backlog across a line that only drains" isExecutable="false">
+    <bpmn:documentation>The general code-strangulation process: how any repository moves a backlog across a line that only drains, without the line regrowing. A strangler STARTS with its ratchet (a script with --check and --selftest, a drain-only baseline and a strict row in the gate runner), the backlog is moved across it in small PRs, and the baseline only shrinks. Which shard to move next is not chosen by hand: it is ranked with the graph-detanglement skill (downstream counts, cut points, import cycles). Each concrete strangler is a sub-process of a domain process; Process_LeanStrangler (folio-assistant-sci) is the Lean one, and a repository&#x27;s milestones are INSTANCES of this process, recorded in a registry of the repository&#x27;s own.&#10;&#10;Why the gate is in the merge queue: every strangler that reached zero regrew when nothing ran its ratchet as work landed. Only a NEW crossing, or baseline growth without a designed-admit line, blocks a merge; the backlog never does.</bpmn:documentation>
+    <bpmn:extensionElements>
+      <cat-harness.processes:policy enforcement="strict"/>
+    </bpmn:extensionElements>
+    <bpmn:laneSet id="LaneSet_CodeStrangulation">
+      <bpmn:lane id="L_Agent" name="Authoring agent" partitionElementRef="authoring-agent">
+        <bpmn:flowNodeRef>Start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Line</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Detangle</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>X_Owner</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Shard</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Diff</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Rerank</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>X_Zero</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Guard</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_Owner" name="User" partitionElementRef="user">
+        <bpmn:flowNodeRef>C_Ask</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_Steward" name="Merge steward" partitionElementRef="merge-steward">
+        <bpmn:flowNodeRef>X_Cross</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>C_Merge</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start" name="A line that only drains is wanted">
+      <bpmn:outgoing>Flow_0</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="T_Line" name="Name the line, its ratchet&#10;and its owner ruling">
+      <bpmn:documentation>Say what crosses the line (an import, a type, a tactic, a literal) and write the ratchet FIRST: script with --check and --selftest, drain-only baseline, strict row in the gate runner. Record the owner ruling that justifies the line, verbatim, in the repository ledger.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="code-strangulation"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_0</bpmn:incoming>
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="T_Detangle" name="Rank shards with the&#10;graph-detanglement skill">
+      <bpmn:documentation>INPUT STEP. Build the import graph of the backlog and rank by (1) downstream count, the transitive importers a move unblocks, (2) cut points, modules whose removal splits the graph, (3) cycles, found as strongly connected components; a cycle is reorder-invariant, so it is broken by pruning an edge, merging mutually-defining modules or factoring the shared part into a third module, never by reordering. Record the ranking method and the date; a rank goes stale after every merge.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="graph-detanglement"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="X_Owner" name="Is the shape or the&#10;order an owner call?" default="Flow_4">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="C_Ask" name="Ask the owner on a card" calledElement="Process_AskThePerson">
+      <bpmn:documentation>Put the decision on a card with its blast radius, the default if unanswered, and one recommended option. Keep working on the recommended shard that does not depend on the answer.</bpmn:documentation>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:task id="T_Shard" name="Move one shard&#10;(one PR, one worktree)">
+      <bpmn:documentation>One shard per PR, one git worktree per agent so stacked branches do not collide, merge main into the branch rather than rebasing a stacked branch after a rebase-merge. Never weaken a statement, add sorry or an axiom, or hand-edit a baseline to pass the ratchet.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="code-strangulation"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="T_Diff" name="Run the ratchet diff on&#10;the PR head (background)">
+      <bpmn:documentation>Run the repository diff-scoped ratchet runner against the merge base. It takes minutes, so run it in the background and work the next shard meanwhile. Exit 3 (no merge base) is UNKNOWN, never a pass.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="code-strangulation"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="X_Cross" name="New crossing or&#10;baseline growth?" default="Flow_9">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="C_Merge" name="Merge by the&#10;merge steward" calledElement="Process_MergeBase">
+      <bpmn:documentation>The merging agent runs the diff on the PR head; exit 1 blocks. Baseline growth with a designed-admit line in the PR body (detector widened, module renamed into the boundary) is accepted.</bpmn:documentation>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:task id="T_Rerank" name="Re-rank the remaining&#10;queue and re-measure">
+      <bpmn:documentation>Re-run the ranking on the new main: the downstream counts and cut points moved. Re-measure the backlog count with the command that produced it.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="graph-detanglement"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="X_Zero" name="Baseline empty (or&#10;frozen by the owner)?" default="Flow_12">
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="T_Guard" name="Close the strangler and&#10;keep the guard on">
+      <bpmn:documentation>Closing does not end the work: the ratchet stays strict and the post-merge sweep on main stays on. When a ratchet goes red on main, find the PR that crossed, tell its thread and fix forward.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="code-strangulation"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="End" name="Strangler closed and guarded">
+      <bpmn:incoming>Flow_14</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_0" sourceRef="Start" targetRef="T_Line"/>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="T_Line" targetRef="T_Detangle"/>
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="T_Detangle" targetRef="X_Owner"/>
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="X_Owner" targetRef="C_Ask" name="yes"/>
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="X_Owner" targetRef="T_Shard" name="no"/>
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="C_Ask" targetRef="T_Shard"/>
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="T_Shard" targetRef="T_Diff"/>
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="T_Diff" targetRef="X_Cross"/>
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="X_Cross" targetRef="T_Shard" name="yes: fix it"/>
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="X_Cross" targetRef="C_Merge" name="no"/>
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="C_Merge" targetRef="T_Rerank"/>
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="T_Rerank" targetRef="X_Zero"/>
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="X_Zero" targetRef="T_Detangle" name="no: next shard"/>
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="X_Zero" targetRef="T_Guard" name="yes"/>
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="T_Guard" targetRef="End"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_CodeStrangulation">
+    <bpmndi:BPMNPlane id="Plane_CodeStrangulation" bpmnElement="Collaboration_CodeStrangulation">
+      <bpmndi:BPMNShape id="Shape_Participant_CodeStrangulation" bpmnElement="Participant_CodeStrangulation" isHorizontal="true"><dc:Bounds x="60" y="60" width="2620" height="600"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_L_Agent" bpmnElement="L_Agent" isHorizontal="true"><dc:Bounds x="90" y="60" width="2590" height="200"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_L_Owner" bpmnElement="L_Owner" isHorizontal="true"><dc:Bounds x="90" y="260" width="2590" height="200"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_L_Steward" bpmnElement="L_Steward" isHorizontal="true"><dc:Bounds x="90" y="460" width="2590" height="200"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Start" bpmnElement="Start"><dc:Bounds x="197" y="142" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="155" y="182" width="120" height="40"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_T_Line" bpmnElement="T_Line"><dc:Bounds x="340" y="120" width="130" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_T_Detangle" bpmnElement="T_Detangle"><dc:Bounds x="530" y="120" width="130" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_X_Owner" bpmnElement="X_Owner"><dc:Bounds x="760" y="135" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="725" y="189" width="120" height="40"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_C_Ask" bpmnElement="C_Ask"><dc:Bounds x="910" y="320" width="130" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_T_Shard" bpmnElement="T_Shard"><dc:Bounds x="1100" y="120" width="130" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_T_Diff" bpmnElement="T_Diff"><dc:Bounds x="1290" y="120" width="130" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_X_Cross" bpmnElement="X_Cross"><dc:Bounds x="1520" y="535" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="1485" y="589" width="120" height="40"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_C_Merge" bpmnElement="C_Merge"><dc:Bounds x="1670" y="520" width="130" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_T_Rerank" bpmnElement="T_Rerank"><dc:Bounds x="1860" y="120" width="130" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_X_Zero" bpmnElement="X_Zero"><dc:Bounds x="2090" y="135" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="2055" y="189" width="120" height="40"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_T_Guard" bpmnElement="T_Guard"><dc:Bounds x="2240" y="120" width="130" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End" bpmnElement="End"><dc:Bounds x="2477" y="142" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="2435" y="182" width="120" height="40"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Flow_0" bpmnElement="Flow_0"><di:waypoint x="233" y="160"/><di:waypoint x="340" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_1" bpmnElement="Flow_1"><di:waypoint x="470" y="160"/><di:waypoint x="530" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_2" bpmnElement="Flow_2"><di:waypoint x="660" y="160"/><di:waypoint x="760" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_3" bpmnElement="Flow_3"><di:waypoint x="810" y="160"/><di:waypoint x="860" y="160"/><di:waypoint x="860" y="360"/><di:waypoint x="910" y="360"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_4" bpmnElement="Flow_4"><di:waypoint x="810" y="160"/><di:waypoint x="1100" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_5" bpmnElement="Flow_5"><di:waypoint x="1040" y="360"/><di:waypoint x="1070" y="360"/><di:waypoint x="1070" y="160"/><di:waypoint x="1100" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_6" bpmnElement="Flow_6"><di:waypoint x="1230" y="160"/><di:waypoint x="1290" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_7" bpmnElement="Flow_7"><di:waypoint x="1420" y="160"/><di:waypoint x="1470" y="160"/><di:waypoint x="1470" y="560"/><di:waypoint x="1520" y="560"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_8" bpmnElement="Flow_8"><di:waypoint x="1570" y="560"/><di:waypoint x="1585" y="560"/><di:waypoint x="1585" y="615"/><di:waypoint x="1085" y="615"/><di:waypoint x="1085" y="160"/><di:waypoint x="1100" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_9" bpmnElement="Flow_9"><di:waypoint x="1570" y="560"/><di:waypoint x="1670" y="560"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_10" bpmnElement="Flow_10"><di:waypoint x="1800" y="560"/><di:waypoint x="1830" y="560"/><di:waypoint x="1830" y="160"/><di:waypoint x="1860" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_11" bpmnElement="Flow_11"><di:waypoint x="1990" y="160"/><di:waypoint x="2090" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_12" bpmnElement="Flow_12"><di:waypoint x="2140" y="160"/><di:waypoint x="2155" y="160"/><di:waypoint x="2155" y="215"/><di:waypoint x="515" y="215"/><di:waypoint x="515" y="160"/><di:waypoint x="530" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_13" bpmnElement="Flow_13"><di:waypoint x="2140" y="160"/><di:waypoint x="2240" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_14" bpmnElement="Flow_14"><di:waypoint x="2370" y="160"/><di:waypoint x="2477" y="160"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
