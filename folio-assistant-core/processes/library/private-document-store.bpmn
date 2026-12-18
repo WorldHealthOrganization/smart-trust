@@ -1,0 +1,321 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  folio-assistant — a folio's private document store.
+
+  Source of truth: this file. Its SVG and checklist are generated (bun run cat
+  render:bpmn, bun run cat bpmn:checklist); never hand-edit them.
+
+  Owner, 2026-12-10: "If a user has a private non-open access / not covered
+  under fair use [document] then they should keep the remote document in their
+  private document store ... only used when deeply ingesting particular bits."
+  Records: folio-assistant-core/schemas/private-store.ts (private-store.json,
+  private-copy.json). Check: scripts/check-private-store.ts.
+  Skill: private-document-store. Instance: litlfred/qou-private for litlfred/qou.
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:bootstrap.processes="https://litlfred.github.io/bootstrap/v0/processes/ns/"
+                  xmlns:cat-harness.processes="https://litlfred.github.io/cat-harness/v0/processes/ns/"
+                  id="Definitions_PrivateDocumentStore"
+                  targetNamespace="https://litlfred.github.io/folio-assistant/workflows"
+                  exporter="folio-assistant" exporterVersion="1">
+  <bpmn:import namespace="https://litlfred.github.io/bootstrap/v0/processes/ns/" location="https://litlfred.github.io/bootstrap/v0/processes/ns.jsonld" importType="http://www.w3.org/ns/json-ld"/>
+  <bpmn:resource id="library-curator" name="Curator (person or agent)"/>
+  <bpmn:resource id="private-store-owner" name="Store owner"/>
+  <bpmn:resource id="private-store-check" name="check:private-store"/>
+
+  <bpmn:collaboration id="Collaboration_PrivateDocumentStore">
+    <bpmn:participant id="Participant_PrivateDocumentStore" name="Private document store — one third-party work, from arrival to located use" processRef="Process_PrivateDocumentStore" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_PrivateDocumentStore" name="Private document store" isExecutable="false">
+    <bpmn:documentation>A third-party work reaches a folio: dropped in the private store&#x27;s inbox, cited in a review, or found while ingesting. Its licence decides where its copy may live. An open work is ingested fully in the public folio. Anything else, an unknown licence included, is catalogued publicly as a referenced entry, its copy held in the folio&#x27;s private repository, and the entry points at it with its path, SHA-256 and retrieval time. Only located parts of it are ever ingested, in the folio&#x27;s own words or a sentence-or-two excerpt, and each is recorded on the pointer. A check holds the public folio to the store: nothing held privately is also committed publicly, and, given the store&#x27;s checkout, every pointer&#x27;s copy is there with the bytes recorded.</bpmn:documentation>
+    <bpmn:extensionElements><cat-harness.processes:policy enforcement="advisory"/></bpmn:extensionElements>
+    <bpmn:laneSet id="Process_PrivateDocumentStore_LaneSet">
+      <bpmn:lane id="Lane_Curator" name="Curator (person or agent)" partitionElementRef="library-curator">
+        <bpmn:documentation>Whoever brings the work in and catalogues it: the owner, a reviewer, an ingesting agent.</bpmn:documentation>
+        <bpmn:flowNodeRef>Start_Arrived</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Licence</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Open</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Full</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Public</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Referenced</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Pointer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Bits</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Held</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Locate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_State</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Record</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Used</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Owner" name="Store owner" partitionElementRef="private-store-owner">
+        <bpmn:documentation>The owner of the private repository: the only one who puts copies in it and grants who may read it.</bpmn:documentation>
+        <bpmn:flowNodeRef>Task_Hold</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Check" name="check:private-store" partitionElementRef="private-store-check">
+        <bpmn:documentation>The check, in CI and on demand. It reads the records and, when given, a checkout of the store; it judges nothing about the work itself.</bpmn:documentation>
+        <bpmn:flowNodeRef>Task_Check</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_Arrived" name="A third-party work arrives">
+      <bpmn:documentation>Dropped in the store&#x27;s inbox, cited in a reference review, or met while ingesting.</bpmn:documentation>
+      <bpmn:outgoing>PS01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="Task_Licence" name="Record its licence">
+      <bpmn:documentation>licence.json: stated, with its basis, or unknown, with where it was searched. An unanswered licence is not a licence.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="private-document-store"/></bpmn:extensionElements>
+      <bpmn:incoming>PS01</bpmn:incoming>
+      <bpmn:outgoing>PS02</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="GW_Open" name="Open, or reusable under its licence?">
+      <bpmn:documentation>Read from the licence record: CC BY, CC0, public domain, an open licence stated, or the rights holder&#x27;s written permission.</bpmn:documentation>
+      <bpmn:incoming>PS02</bpmn:incoming>
+      <bpmn:outgoing>PS03</bpmn:outgoing>
+      <bpmn:outgoing>PS04</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="Task_Full" name="Ingest it fully in the public folio">
+      <bpmn:documentation>The full L1 entry (l1-document-ingestion), its copy public.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="l1-document-ingestion"/></bpmn:extensionElements>
+      <bpmn:incoming>PS03</bpmn:incoming>
+      <bpmn:outgoing>PS05</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="End_Public" name="Public, in full">
+      <bpmn:documentation>Nothing for the private store.</bpmn:documentation>
+      <bpmn:incoming>PS05</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:task id="Task_Referenced" name="Catalogue it publicly as referenced">
+      <bpmn:documentation>referenced.json, licence.json, manifest.jsonld; no sections, blocks, structure or images (document-intake&#x27;s licence check).</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="document-intake"/></bpmn:extensionElements>
+      <bpmn:incoming>PS04</bpmn:incoming>
+      <bpmn:outgoing>PS06</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Task_Hold" name="Hold the copy in the private store">
+      <bpmn:documentation>At its path in the store (storePathFor); removed from the public folio, its history not rewritten.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="private-document-store"/><cat-harness.processes:fulfilment kinds="person" reason="only the owner puts a third party's work in the store and decides who may read it"/></bpmn:extensionElements>
+      <bpmn:incoming>PS06</bpmn:incoming>
+      <bpmn:outgoing>PS07</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Task_Pointer" name="Write the entry&#x27;s pointer">
+      <bpmn:documentation>private-copy.json: store, path, sha256, from, retrieved, licence status, by.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="private-document-store"/></bpmn:extensionElements>
+      <bpmn:incoming>PS07</bpmn:incoming>
+      <bpmn:outgoing>PS08</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:serviceTask id="Task_Check" name="Check the folio against its store">
+      <bpmn:documentation>No copy held privately is committed publicly; every pointer names the declared store; with the store&#x27;s checkout, every copy is there with the bytes recorded.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="private-document-store"/></bpmn:extensionElements>
+      <bpmn:incoming>PS08</bpmn:incoming>
+      <bpmn:outgoing>PS09</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="GW_Bits" name="Is a part of it needed?">
+      <bpmn:documentation>Only for what the folio formalises or cites: a reference review asking for a deep ingest, or a statement the folio needs.</bpmn:documentation>
+      <bpmn:incoming>PS09</bpmn:incoming>
+      <bpmn:outgoing>PS10</bpmn:outgoing>
+      <bpmn:outgoing>PS11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="End_Held" name="Held, and catalogued">
+      <bpmn:documentation>Cited by its entry; reviewers with access read it in the store.</bpmn:documentation>
+      <bpmn:incoming>PS10</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:task id="Task_Locate" name="Locate the passage in the held copy">
+      <bpmn:documentation>Page, regions, first and last words, retrieved, sha256: the locator bib-review captures. Never the passage itself.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="bib-review"/></bpmn:extensionElements>
+      <bpmn:incoming>PS11</bpmn:incoming>
+      <bpmn:outgoing>PS12</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Task_State" name="State it in the folio&#x27;s own words">
+      <bpmn:documentation>Or an excerpt of at most a sentence or two with its fair_use note; never a proof, an example, a remark or the abstract.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="private-document-store"/></bpmn:extensionElements>
+      <bpmn:incoming>PS12</bpmn:incoming>
+      <bpmn:outgoing>PS13</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Task_Record" name="Record the located part on the pointer">
+      <bpmn:documentation>Appended to private-copy.json&#x27;s ingested list, with what it became and when.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="private-document-store"/><cat-harness.processes:policy relaxable="false"/></bpmn:extensionElements>
+      <bpmn:incoming>PS13</bpmn:incoming>
+      <bpmn:outgoing>PS14</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="End_Used" name="Used in part, located">
+      <bpmn:documentation>A later reviewer re-finds every part in the same copy, or learns that it changed.</bpmn:documentation>
+      <bpmn:incoming>PS14</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="PS01" sourceRef="Start_Arrived" targetRef="Task_Licence"/>
+    <bpmn:sequenceFlow id="PS02" sourceRef="Task_Licence" targetRef="GW_Open"/>
+    <bpmn:sequenceFlow id="PS03" name="open" sourceRef="GW_Open" targetRef="Task_Full"/>
+    <bpmn:sequenceFlow id="PS04" name="not open, or unknown" sourceRef="GW_Open" targetRef="Task_Referenced"/>
+    <bpmn:sequenceFlow id="PS05" sourceRef="Task_Full" targetRef="End_Public"/>
+    <bpmn:sequenceFlow id="PS06" sourceRef="Task_Referenced" targetRef="Task_Hold"/>
+    <bpmn:sequenceFlow id="PS07" sourceRef="Task_Hold" targetRef="Task_Pointer"/>
+    <bpmn:sequenceFlow id="PS08" sourceRef="Task_Pointer" targetRef="Task_Check"/>
+    <bpmn:sequenceFlow id="PS09" sourceRef="Task_Check" targetRef="GW_Bits"/>
+    <bpmn:sequenceFlow id="PS10" name="no" sourceRef="GW_Bits" targetRef="End_Held"/>
+    <bpmn:sequenceFlow id="PS11" name="yes" sourceRef="GW_Bits" targetRef="Task_Locate"/>
+    <bpmn:sequenceFlow id="PS12" sourceRef="Task_Locate" targetRef="Task_State"/>
+    <bpmn:sequenceFlow id="PS13" sourceRef="Task_State" targetRef="Task_Record"/>
+    <bpmn:sequenceFlow id="PS14" sourceRef="Task_Record" targetRef="End_Used"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_PrivateDocumentStore">
+    <bpmndi:BPMNPlane id="BPMNPlane_PrivateDocumentStore" bpmnElement="Collaboration_PrivateDocumentStore">
+      <bpmndi:BPMNShape id="Participant_PrivateDocumentStore_di" bpmnElement="Participant_PrivateDocumentStore" isHorizontal="true">
+        <dc:Bounds x="100" y="80" width="2505" height="610"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Curator_di" bpmnElement="Lane_Curator" isHorizontal="true">
+        <dc:Bounds x="130" y="80" width="2475" height="270"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Owner_di" bpmnElement="Lane_Owner" isHorizontal="true">
+        <dc:Bounds x="130" y="350" width="2475" height="170"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Check_di" bpmnElement="Lane_Check" isHorizontal="true">
+        <dc:Bounds x="130" y="520" width="2475" height="170"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_Arrived_di" bpmnElement="Start_Arrived">
+        <dc:Bounds x="272" y="197" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="232" y="238" width="116" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Licence_di" bpmnElement="Task_Licence">
+        <dc:Bounds x="405" y="175" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GW_Open_di" bpmnElement="GW_Open" isMarkerVisible="true">
+        <dc:Bounds x="615" y="190" width="50" height="50"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="575" y="245" width="130" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Full_di" bpmnElement="Task_Full">
+        <dc:Bounds x="930" y="105" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Public_di" bpmnElement="End_Public">
+        <dc:Bounds x="1147" y="127" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1107" y="168" width="116" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Referenced_di" bpmnElement="Task_Referenced">
+        <dc:Bounds x="930" y="245" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Hold_di" bpmnElement="Task_Hold">
+        <dc:Bounds x="1105" y="395" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Pointer_di" bpmnElement="Task_Pointer">
+        <dc:Bounds x="1280" y="175" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Check_di" bpmnElement="Task_Check">
+        <dc:Bounds x="1455" y="565" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GW_Bits_di" bpmnElement="GW_Bits" isMarkerVisible="true">
+        <dc:Bounds x="1665" y="190" width="50" height="50"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1625" y="245" width="130" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Held_di" bpmnElement="End_Held">
+        <dc:Bounds x="1847" y="127" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1807" y="168" width="116" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Locate_di" bpmnElement="Task_Locate">
+        <dc:Bounds x="1805" y="245" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_State_di" bpmnElement="Task_State">
+        <dc:Bounds x="1980" y="245" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Record_di" bpmnElement="Task_Record">
+        <dc:Bounds x="2155" y="245" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Used_di" bpmnElement="End_Used">
+        <dc:Bounds x="2372" y="267" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2332" y="308" width="116" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="PS01_di" bpmnElement="PS01">
+        <di:waypoint x="308" y="215"/>
+        <di:waypoint x="405" y="215"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="PS02_di" bpmnElement="PS02">
+        <di:waypoint x="525" y="215"/>
+        <di:waypoint x="615" y="215"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="PS03_di" bpmnElement="PS03">
+        <di:waypoint x="665" y="215"/>
+        <di:waypoint x="797.5" y="215"/>
+        <di:waypoint x="797.5" y="145"/>
+        <di:waypoint x="930" y="145"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="894" y="127" width="30" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="PS04_di" bpmnElement="PS04">
+        <di:waypoint x="665" y="215"/>
+        <di:waypoint x="797.5" y="215"/>
+        <di:waypoint x="797.5" y="285"/>
+        <di:waypoint x="930" y="285"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="805.5" y="267" width="140" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="PS05_di" bpmnElement="PS05">
+        <di:waypoint x="1050" y="145"/>
+        <di:waypoint x="1147" y="145"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="PS06_di" bpmnElement="PS06">
+        <di:waypoint x="1050" y="285"/>
+        <di:waypoint x="1077.5" y="285"/>
+        <di:waypoint x="1077.5" y="435"/>
+        <di:waypoint x="1105" y="435"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="PS07_di" bpmnElement="PS07">
+        <di:waypoint x="1225" y="435"/>
+        <di:waypoint x="1252.5" y="435"/>
+        <di:waypoint x="1252.5" y="215"/>
+        <di:waypoint x="1280" y="215"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="PS08_di" bpmnElement="PS08">
+        <di:waypoint x="1400" y="215"/>
+        <di:waypoint x="1427.5" y="215"/>
+        <di:waypoint x="1427.5" y="605"/>
+        <di:waypoint x="1455" y="605"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="PS09_di" bpmnElement="PS09">
+        <di:waypoint x="1575" y="605"/>
+        <di:waypoint x="1620" y="605"/>
+        <di:waypoint x="1620" y="215"/>
+        <di:waypoint x="1665" y="215"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="PS10_di" bpmnElement="PS10">
+        <di:waypoint x="1715" y="215"/>
+        <di:waypoint x="1781" y="215"/>
+        <di:waypoint x="1781" y="145"/>
+        <di:waypoint x="1847" y="145"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1811" y="127" width="30" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="PS11_di" bpmnElement="PS11">
+        <di:waypoint x="1715" y="215"/>
+        <di:waypoint x="1760" y="215"/>
+        <di:waypoint x="1760" y="285"/>
+        <di:waypoint x="1805" y="285"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1769" y="267" width="30" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="PS12_di" bpmnElement="PS12">
+        <di:waypoint x="1925" y="285"/>
+        <di:waypoint x="1980" y="285"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="PS13_di" bpmnElement="PS13">
+        <di:waypoint x="2100" y="285"/>
+        <di:waypoint x="2155" y="285"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="PS14_di" bpmnElement="PS14">
+        <di:waypoint x="2275" y="285"/>
+        <di:waypoint x="2372" y="285"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
