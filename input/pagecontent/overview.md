@@ -110,13 +110,6 @@ Take the role of a country team and work through the steps to join the GDHCN, on
 </div>
 </div>
 
-#### Available Trust Domains
-
-
-<p>The codes for the GDHCN Trust Domains are contained in the <a href="ValueSet-Domains.html">GDHCN Trust Domain Value Set</a> and are described in more detail <a href="trust_domains.html">here</a>.
-
-</p>  
-  
 #### Ethical Considerations and Data Protection Principles
 
   
