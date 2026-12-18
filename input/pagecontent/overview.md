@@ -125,11 +125,18 @@ Take the role of a country team and work through the steps to join the GDHCN, on
 
   
 #### Community
-  
-<a name="Community"/>
 
+<a name="Community"> </a>
 
-<p>Sign up on <a href="https://chat.fhir.org/">chat.fhir.org</a> community and follow the stream who-smart-guidelines for questions, queries and chats related to WHO SMART Guidelines</p>
-<a href="https://chat.fhir.org/">chat.fhir.org</a>
-<p>WHO also hosts weekly calls on authoring and implementing WHO SMART Guidelines where participation is welcome. Please send an email at <a href="mailto:gdhcn-support@who.int?subject = SMART Trust FHIR IG">gdhcn-support@who.int</a> in order to get invited.</p>
-<a href="mailto:gdhcn-support@who.int?subject = SMART Trust FHIR IG">gdhcn-support@who.int</a>
+##### GDHCN Community Call
+
+WHO hosts a bi-monthly GDHCN Community Call, where participation is welcome. The call is generally structured in two parts:
+
+* **First half:** GDHCN operational and technical updates, including participant onboarding and other network-wide technical topics.
+* **Second half:** Personal Health Wallet and other domain-specific discussions, including relevant community presentations and updates.
+
+To be added to the call, email the GDHCN Secretariat at [gdhcn-secretariat@who.int](mailto:gdhcn-secretariat@who.int?subject=GDHCN%20Community%20Call).
+
+##### Chat
+
+For technical questions, you can also sign up on [chat.fhir.org](https://chat.fhir.org/) and follow the who-smart-guidelines stream, the community chat of the WHO SMART Guidelines.
