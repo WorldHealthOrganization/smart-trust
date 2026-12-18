@@ -110,22 +110,6 @@ Take the role of a country team and work through the steps to join the GDHCN, on
 </div>
 </div>
 
-#### Participants
- 
-<a name="participants"> </a>
-
-
-<div style="display:block">
-<figure>
-{% include participant_engagement.svg %}
-<figcaption>Trust Network Participants</figcaption>
-
-</figure></div>
-
-  
-<br/>
-
-  
 #### Available Trust Domains
 
 
