@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:bootstrap.processes="https://litlfred.github.io/bootstrap/v0/processes/ns/"
+                  xmlns:cat-harness.processes="https://litlfred.github.io/cat-harness/v0/processes/ns/"
+                  id="Definitions_Process_ProposeAndCull" targetNamespace="https://litlfred.github.io/folio-assistant/workflows"
+                  exporter="folio-assistant" exporterVersion="1">
+  <bpmn:import namespace="https://litlfred.github.io/bootstrap/v0/processes/ns/" location="https://litlfred.github.io/bootstrap/v0/processes/ns.jsonld" importType="http://www.w3.org/ns/json-ld"/>
+  <bpmn:resource id="authoring-agent" name="Authoring agent"/>
+  <bpmn:resource id="validation-pipeline" name="Validation pipeline"/>
+  <bpmn:resource id="user" name="User"/>
+  <bpmn:collaboration id="Collaboration_Process_ProposeAndCull">
+    <bpmn:participant id="Participant_Process_ProposeAndCull" name="Propose, then cull" processRef="Process_ProposeAndCull"/>
+  </bpmn:collaboration>
+  <bpmn:process id="Process_ProposeAndCull" name="Propose, then cull" isExecutable="false">
+    <bpmn:documentation>The loop every harness process instantiates. An agent proposes; declared culls (deterministic checks, plus judgements where no check exists) decide what is kept. It names no domain: a concrete process is this loop with its own skill, criteria and gates filled in. What the loop does and does not guarantee is methodologies/propose-then-cull.md; how to run it is the skill propose-and-cull, whose output schema carries the facts the outcome gateway reads.</bpmn:documentation>
+    <bpmn:extensionElements>
+      <cat-harness.processes:policy enforcement="strict"/>
+    </bpmn:extensionElements>
+    <bpmn:laneSet id="LaneSet_Process_ProposeAndCull">
+      <bpmn:lane id="Lane_Agent" name="Agent" partitionElementRef="authoring-agent">
+        <bpmn:documentation>Chooses the skill, proposes, and repairs. It never writes a verdict on its own proposal: a producer's verdict is not independent of what it produced (untainted-verification).</bpmn:documentation>
+        <bpmn:flowNodeRef>Start_PC</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A_ChooseSkill</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A_Propose</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A_Repair</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Gates" name="Gates" partitionElementRef="validation-pipeline">
+        <bpmn:documentation>Runs every cull the step declares and records one verdict each: pass, fail, warn or n/a, or could-not-decide. Only fail, a missing required verdict, and could-not-decide affect the outcome; warn is reported and never conditioned on.</bpmn:documentation>
+        <bpmn:flowNodeRef>G_RunCulls</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_CullOutcome</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Accepted</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Person" name="Person" partitionElementRef="user">
+        <bpmn:documentation>Decides what no gate encodes, and what to do when the repair budget is spent. Adjudication sits here because it is the cull of last resort when a check cannot decide.</bpmn:documentation>
+        <bpmn:flowNodeRef>Call_Adjudicate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Call_AskPerson</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Handed</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_PC" name="A step needs an output"/>
+    <bpmn:task id="A_ChooseSkill" name="Choose the skill and its culls">
+      <bpmn:documentation>Inside a process the diagram already names the skill (processes:skill ref). Outside one, classify the request and say which process and skill were entered (process-state); when two skills fit or none does, ask. Record the choice and the culls it declares in the skill's input, so a later check can read them.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="propose-and-cull"/></bpmn:extensionElements>
+    </bpmn:task>
+    <bpmn:task id="A_Propose" name="Propose">
+      <bpmn:documentation>Produce the output in the shape the chosen skill's output schema declares, so every cull has a declared shape to check. Prefer emitting a rule a program can execute over emitting a result (hybrid-llm-deterministic).</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="propose-and-cull"/></bpmn:extensionElements>
+    </bpmn:task>
+    <bpmn:task id="G_RunCulls" name="Run the declared culls">
+      <bpmn:documentation>Run each declared cull on the proposal and write one verdict per cull, hashed to the proposal it saw. A cull that examined nothing reports could-not-decide, never pass. Cheap culls first: hard culls compose by intersection, so order changes cost, not what is accepted.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="platform-gates"/></bpmn:extensionElements>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="GW_CullOutcome" name="Accept, repair, adjudicate or ask?">
+      <bpmn:documentation>Computed, never chosen: decisions/cull-outcome.dmn reads personRequired, undecided, failed and repairsLeft from the propose-and-cull output's facts.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <cat-harness.processes:decision ref="decisions/cull-outcome.dmn#Decision_CullOutcome"/>
+      </bpmn:extensionElements>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="A_Repair" name="Read the findings and revise">
+      <bpmn:documentation>Revise against the failing verdicts' findings, then propose again. This is an adaptive search, not an independent re-draw, so an acceptance rate measured over repaired retries is not a probability of anything without that caveat (methodology statement 5). Each repair spends one unit of the budget the skill's input declares.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="propose-and-cull"/></bpmn:extensionElements>
+    </bpmn:task>
+    <bpmn:callActivity id="Call_Adjudicate" name="Adjudicate the undecided cull" calledElement="Process_CriterionAdjudication">
+      <bpmn:documentation>A cull is a criterion, so the question asked is the QA-criterion one, and criterion-adjudication fixes its answers (stands, scope, dispensation). Its recorded entry is the new verdict; the culls are then read again.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="adjudication"/><cat-harness.processes:adjudication accepts="stands scope dispensation"/></bpmn:extensionElements>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Call_AskPerson" name="Ask the person" calledElement="Process_AskThePerson">
+      <bpmn:extensionElements><bootstrap.processes:skill ref="interaction-modality"/></bpmn:extensionElements>
+    </bpmn:callActivity>
+    <bpmn:endEvent id="End_Accepted" name="Accepted"/>
+    <bpmn:endEvent id="End_Handed" name="Decided by the person"/>
+    <bpmn:sequenceFlow id="SF_PC_1" sourceRef="Start_PC" targetRef="A_ChooseSkill"/>
+    <bpmn:sequenceFlow id="SF_PC_2" sourceRef="A_ChooseSkill" targetRef="A_Propose"/>
+    <bpmn:sequenceFlow id="SF_PC_3" sourceRef="A_Propose" targetRef="G_RunCulls"/>
+    <bpmn:sequenceFlow id="SF_PC_4" sourceRef="G_RunCulls" targetRef="GW_CullOutcome"/>
+    <bpmn:sequenceFlow id="SF_PC_Repair" name="repair" sourceRef="GW_CullOutcome" targetRef="A_Repair"/>
+    <bpmn:sequenceFlow id="SF_PC_5" sourceRef="A_Repair" targetRef="A_Propose"/>
+    <bpmn:sequenceFlow id="SF_PC_Accept" name="accept" sourceRef="GW_CullOutcome" targetRef="End_Accepted"/>
+    <bpmn:sequenceFlow id="SF_PC_Adjudicate" name="adjudicate" sourceRef="GW_CullOutcome" targetRef="Call_Adjudicate"/>
+    <bpmn:sequenceFlow id="SF_PC_6" sourceRef="Call_Adjudicate" targetRef="G_RunCulls"/>
+    <bpmn:sequenceFlow id="SF_PC_Person" name="person" sourceRef="GW_CullOutcome" targetRef="Call_AskPerson"/>
+    <bpmn:sequenceFlow id="SF_PC_7" sourceRef="Call_AskPerson" targetRef="End_Handed"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Process_ProposeAndCull">
+    <bpmndi:BPMNPlane id="Plane_Process_ProposeAndCull" bpmnElement="Collaboration_Process_ProposeAndCull">
+      <bpmndi:BPMNShape id="Shape_Participant_Process_ProposeAndCull" bpmnElement="Participant_Process_ProposeAndCull" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1160" height="510" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Agent" bpmnElement="Lane_Agent" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="1130" height="170" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Gates" bpmnElement="Lane_Gates" isHorizontal="true">
+        <dc:Bounds x="190" y="250" width="1130" height="170" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Person" bpmnElement="Lane_Person" isHorizontal="true">
+        <dc:Bounds x="190" y="420" width="1130" height="170" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Start_PC" bpmnElement="Start_PC">
+        <dc:Bounds x="252" y="147" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_A_ChooseSkill" bpmnElement="A_ChooseSkill">
+        <dc:Bounds x="330" y="105" width="120" height="120" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_A_Propose" bpmnElement="A_Propose">
+        <dc:Bounds x="500" y="105" width="120" height="120" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_A_Repair" bpmnElement="A_Repair">
+        <dc:Bounds x="690" y="105" width="120" height="120" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_G_RunCulls" bpmnElement="G_RunCulls">
+        <dc:Bounds x="500" y="275" width="120" height="120" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_CullOutcome" bpmnElement="GW_CullOutcome" isMarkerVisible="true">
+        <dc:Bounds x="725" y="310" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Accepted" bpmnElement="End_Accepted">
+        <dc:Bounds x="1212" y="317" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Call_Adjudicate" bpmnElement="Call_Adjudicate">
+        <dc:Bounds x="860" y="445" width="120" height="120" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Call_AskPerson" bpmnElement="Call_AskPerson">
+        <dc:Bounds x="1030" y="445" width="120" height="120" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Handed" bpmnElement="End_Handed">
+        <dc:Bounds x="1212" y="487" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_SF_PC_1" bpmnElement="SF_PC_1">
+        <di:waypoint x="288" y="165" /><di:waypoint x="330" y="165" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_PC_2" bpmnElement="SF_PC_2">
+        <di:waypoint x="450" y="165" /><di:waypoint x="500" y="165" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_PC_3" bpmnElement="SF_PC_3">
+        <di:waypoint x="560" y="225" /><di:waypoint x="560" y="275" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_PC_4" bpmnElement="SF_PC_4">
+        <di:waypoint x="620" y="335" /><di:waypoint x="725" y="335" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_PC_Repair" bpmnElement="SF_PC_Repair">
+        <di:waypoint x="750" y="310" /><di:waypoint x="750" y="225" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_PC_5" bpmnElement="SF_PC_5">
+        <di:waypoint x="690" y="165" /><di:waypoint x="620" y="165" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_PC_Accept" bpmnElement="SF_PC_Accept">
+        <di:waypoint x="775" y="335" /><di:waypoint x="1212" y="335" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_PC_Adjudicate" bpmnElement="SF_PC_Adjudicate">
+        <di:waypoint x="750" y="360" /><di:waypoint x="750" y="505" /><di:waypoint x="860" y="505" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_PC_6" bpmnElement="SF_PC_6">
+        <di:waypoint x="920" y="565" /><di:waypoint x="920" y="580" /><di:waypoint x="560" y="580" /><di:waypoint x="560" y="395" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_PC_Person" bpmnElement="SF_PC_Person">
+        <di:waypoint x="760" y="360" /><di:waypoint x="760" y="400" /><di:waypoint x="1090" y="400" /><di:waypoint x="1090" y="445" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_PC_7" bpmnElement="SF_PC_7">
+        <di:waypoint x="1150" y="505" /><di:waypoint x="1212" y="505" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
