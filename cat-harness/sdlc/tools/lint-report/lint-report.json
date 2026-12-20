@@ -1,0 +1,80 @@
+{
+  "$schema": "tool-definition/v1",
+  "tool": {
+    "id": "lint-report",
+    "title": "How many lint findings does each layer have, per language?",
+    "description": "Per layer of a checkout, the counts of ruff's must-pass set (the shared `ruff.toml`: E9, F63, F7, F82, F401, F403) and its classic set (E4, E7, E9, F), of shellcheck at error and at default severity, and of actionlint (1.7.12 or later, its shellcheck at `-S error`), each finding counted against the layer that holds it. Prints a count table with each count's change against the committed baseline. A tool that is not installed reads `not measured`, never 0. The report step of the rollout in `language-expectations`.",
+    "install": {
+      "none": true
+    },
+    "invoke": {
+      "shell": "bun run cat lint:report"
+    },
+    "io": {
+      "inputs": [
+        {
+          "name": "instance",
+          "schema": {
+            "$type": "RepoPath"
+          },
+          "required": false,
+          "arg": {
+            "flag": "--instance"
+          },
+          "description": "`--instance <dir>`: count one layer only. Absent, every layer of the checkout and the root."
+        },
+        {
+          "name": "baseline",
+          "schema": {
+            "$type": "RepoPath"
+          },
+          "required": false,
+          "arg": {
+            "flag": "--baseline"
+          },
+          "description": "`--baseline <file>`: the baseline the counts are compared with. Absent, `.github/lint-baseline.json` of the tools layer."
+        },
+        {
+          "name": "write-baseline",
+          "schema": {
+            "$type": "RepoPath"
+          },
+          "required": false,
+          "arg": {
+            "flag": "--write-baseline"
+          },
+          "description": "`--write-baseline <file>`: write this run's totals into that baseline, keeping the layers it did not count. Lower a count in the PR that lowers it; never raise one to admit a finding."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "report",
+          "schema": {
+            "$type": "RepoPath"
+          },
+          "description": "A Markdown count table on stdout, `--out <file>` for the `cat-lint-report/v1` JSON, `--json` to print it. Always exit 0: it reports, and never gates."
+        }
+      ]
+    },
+    "satisfies": [
+      "language-expectations"
+    ],
+    "selection": {
+      "when": "Before promoting a lint rule to must-pass, to see each layer's count; in every layer PR's root gates, to record the counts beside the gates; after a PR that drains findings, to lower the baseline.",
+      "limits": "Python, shell and workflows only. clippy and rustfmt need a cargo build and Lean's linters a Lake build, so Rust and Lean are counted by a folio's own lint gates, not here. It counts what the tools on PATH report, at their installed versions.",
+      "cost": "Seconds: two ruff runs over the checkout, one shellcheck run per 200 shell files, one actionlint run per workflow directory."
+    },
+    "requires": {
+      "runtime": [
+        "bun"
+      ],
+      "network": false
+    }
+  },
+  "$comment": [
+    {
+      "at": "/satisfies",
+      "comment": "`language-expectations` states the per-language rules this counts, and the rollout (report, must pass, ratchet) that this report is the first step of."
+    }
+  ]
+}

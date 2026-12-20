@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:bootstrap.processes="https://litlfred.github.io/bootstrap/v0/processes/ns/"
+                  xmlns:cat-harness.processes="https://litlfred.github.io/cat-harness/v0/processes/ns/"
+                  id="Definitions_Process_Clarification" targetNamespace="https://litlfred.github.io/folio-assistant/workflows"
+                  exporter="folio-assistant" exporterVersion="1">
+  <bpmn:import namespace="https://litlfred.github.io/bootstrap/v0/processes/ns/" location="https://litlfred.github.io/bootstrap/v0/processes/ns.jsonld" importType="http://www.w3.org/ns/json-ld"/>
+  <bpmn:resource id="adjudicator" name="Adjudicator"/>
+  <bpmn:resource id="author" name="Author"/>
+  <bpmn:resource id="user" name="User"/>
+  <bpmn:collaboration id="Collaboration_Process_Clarification">
+    <bpmn:participant id="Participant_Process_Clarification" name="Clarification" processRef="Process_Clarification"/>
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Clarification" name="Clarification" isExecutable="false">
+    <bpmn:documentation>An adjudicator who cannot judge without knowing what was meant asks the author or editor, rather than guessing; and when the answer is a rule that will hold beyond this case, the person is asked whether to keep it, and it is kept in the place its scope says. Called from adjudication, and from any judging step that may need it. Owner, 2026-12-04: 'if adjudicator has questions, needs to go back to author/editor for clarification. If clarification is general rule, ask if user want to add to memory (if it can) in appropriate place.' Rule: req:propose-and-cull#clarify-not-guess.</bpmn:documentation>
+    <bpmn:extensionElements>
+      <cat-harness.processes:policy enforcement="strict"/>
+    </bpmn:extensionElements>
+    <bpmn:laneSet id="LaneSet_Process_Clarification">
+      <bpmn:lane id="Lane_Adjudicator" name="Adjudicator" partitionElementRef="adjudicator">
+        <bpmn:documentation>Asks; never fills the gap with its own reading.</bpmn:documentation>
+        <bpmn:flowNodeRef>Start_Q</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A_Ask</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_General</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Answered</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Author" name="Author or editor" partitionElementRef="author">
+        <bpmn:documentation>Whoever wrote or owns the content: an agent author, a human author, or an editor.</bpmn:documentation>
+        <bpmn:flowNodeRef>R_Answer</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Person" name="Person" partitionElementRef="user">
+        <bpmn:documentation>Decides whether a general answer becomes a standing rule.</bpmn:documentation>
+        <bpmn:flowNodeRef>Call_AskKeep</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Keep</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A_Save</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Saved</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_Q" name="The adjudicator has a question"/>
+    <bpmn:task id="A_Ask" name="Ask the author or editor">
+      <bpmn:documentation>One question at a time, about intent: what was meant, which source governs, whether a case was meant to be covered. The question carries what the adjudicator was given and nothing more, and the answer is about intent, never a copy of the content, so the adjudicator stays untainted (untainted-verification). When the author is a person, the question is put through ask-the-person.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="untainted-verification"/></bpmn:extensionElements>
+    </bpmn:task>
+    <bpmn:task id="R_Answer" name="Answer about intent">
+      <bpmn:documentation>The author or editor answers in terms of intent. The question and the answer are kept with the adjudication record, so a later reader sees what the judgement rested on.</bpmn:documentation>
+      <bpmn:extensionElements><cat-harness.processes:no-skill reason="Answering a question about one's own intent has no method beyond answering it truthfully; the record of the exchange is written by the adjudication step that called this."/></bpmn:extensionElements>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="GW_General" name="A general rule?">
+      <bpmn:documentation>Does the answer hold beyond this case, for a kind of content, a repository or the person's way of working? `no` returns to adjudication with the answer; `yes` asks the person whether to keep it.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <cat-harness.processes:judgement reason="Whether an answer generalises is a reading of the answer's wording and scope; no recurring input separates a case-specific answer from a rule."/>
+      </bpmn:extensionElements>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="End_Answered" name="Answered; back to adjudication"/>
+    <bpmn:callActivity id="Call_AskKeep" name="Ask whether to keep it as a rule" calledElement="Process_AskThePerson">
+      <bpmn:documentation>The rule as one sentence, the place it would be kept, and what changes if it is kept. Asked only where the platform has somewhere that can hold it; otherwise the answer is recorded with the adjudication and the person is told it could not be kept.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="interaction-modality"/></bpmn:extensionElements>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="GW_Keep" name="Keep it?">
+      <bpmn:documentation>The person's answer to Call_AskKeep. `yes` saves it; `no` leaves it in the adjudication record only.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <cat-harness.processes:judgement reason="The person decides what becomes a standing rule; the gateway records their answer."/>
+      </bpmn:extensionElements>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="A_Save" name="Save it where its scope says">
+      <bpmn:documentation>Where the rule lives follows its scope: a rule about how the harness works becomes a statement in a requirement or a skill in the knowledge graph; a rule about one repository goes in that repository's rulings record; a person's own working preference goes in their memory, where the platform keeps one. The person's words are quoted and dated. A rule kept only in chat is not kept.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="placement"/></bpmn:extensionElements>
+    </bpmn:task>
+    <bpmn:endEvent id="End_Saved" name="Kept as a rule"/>
+    <bpmn:sequenceFlow id="SF_CL_1" sourceRef="Start_Q" targetRef="A_Ask"/>
+    <bpmn:sequenceFlow id="SF_CL_2" sourceRef="A_Ask" targetRef="R_Answer"/>
+    <bpmn:sequenceFlow id="SF_CL_3" sourceRef="R_Answer" targetRef="GW_General"/>
+    <bpmn:sequenceFlow id="SF_CL_No" name="no" sourceRef="GW_General" targetRef="End_Answered"/>
+    <bpmn:sequenceFlow id="SF_CL_Yes" name="yes" sourceRef="GW_General" targetRef="Call_AskKeep"/>
+    <bpmn:sequenceFlow id="SF_CL_4" sourceRef="Call_AskKeep" targetRef="GW_Keep"/>
+    <bpmn:sequenceFlow id="SF_CL_KeepNo" name="no" sourceRef="GW_Keep" targetRef="End_Answered"/>
+    <bpmn:sequenceFlow id="SF_CL_KeepYes" name="yes" sourceRef="GW_Keep" targetRef="A_Save"/>
+    <bpmn:sequenceFlow id="SF_CL_5" sourceRef="A_Save" targetRef="End_Saved"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Process_Clarification">
+    <bpmndi:BPMNPlane id="Plane_Process_Clarification" bpmnElement="Collaboration_Process_Clarification">
+      <bpmndi:BPMNShape id="Shape_Participant_Process_Clarification" bpmnElement="Participant_Process_Clarification" isHorizontal="true"><dc:Bounds x="160" y="80" width="1160" height="510" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Adjudicator" bpmnElement="Lane_Adjudicator" isHorizontal="true"><dc:Bounds x="190" y="80" width="1130" height="170" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Author" bpmnElement="Lane_Author" isHorizontal="true"><dc:Bounds x="190" y="250" width="1130" height="170" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Person" bpmnElement="Lane_Person" isHorizontal="true"><dc:Bounds x="190" y="420" width="1130" height="170" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Start_Q" bpmnElement="Start_Q"><dc:Bounds x="262" y="147" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_A_Ask" bpmnElement="A_Ask"><dc:Bounds x="330" y="105" width="120" height="120" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_General" bpmnElement="GW_General" isMarkerVisible="true"><dc:Bounds x="700" y="140" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Answered" bpmnElement="End_Answered"><dc:Bounds x="1252" y="147" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_R_Answer" bpmnElement="R_Answer"><dc:Bounds x="500" y="275" width="120" height="120" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Call_AskKeep" bpmnElement="Call_AskKeep"><dc:Bounds x="790" y="445" width="120" height="120" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_Keep" bpmnElement="GW_Keep" isMarkerVisible="true"><dc:Bounds x="960" y="480" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_A_Save" bpmnElement="A_Save"><dc:Bounds x="1060" y="445" width="120" height="120" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Saved" bpmnElement="End_Saved"><dc:Bounds x="1252" y="487" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_SF_CL_1" bpmnElement="SF_CL_1"><di:waypoint x="298" y="165" /><di:waypoint x="330" y="165" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_CL_2" bpmnElement="SF_CL_2"><di:waypoint x="390" y="225" /><di:waypoint x="390" y="335" /><di:waypoint x="500" y="335" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_CL_3" bpmnElement="SF_CL_3"><di:waypoint x="620" y="335" /><di:waypoint x="660" y="335" /><di:waypoint x="660" y="165" /><di:waypoint x="700" y="165" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_CL_No" bpmnElement="SF_CL_No"><di:waypoint x="750" y="165" /><di:waypoint x="1252" y="165" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_CL_Yes" bpmnElement="SF_CL_Yes"><di:waypoint x="725" y="190" /><di:waypoint x="725" y="505" /><di:waypoint x="790" y="505" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_CL_4" bpmnElement="SF_CL_4"><di:waypoint x="910" y="505" /><di:waypoint x="960" y="505" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_CL_KeepNo" bpmnElement="SF_CL_KeepNo"><di:waypoint x="985" y="480" /><di:waypoint x="985" y="215" /><di:waypoint x="1270" y="215" /><di:waypoint x="1270" y="183" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_CL_KeepYes" bpmnElement="SF_CL_KeepYes"><di:waypoint x="1010" y="505" /><di:waypoint x="1060" y="505" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_CL_5" bpmnElement="SF_CL_5"><di:waypoint x="1180" y="505" /><di:waypoint x="1252" y="505" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
