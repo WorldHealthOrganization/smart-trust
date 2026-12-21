@@ -10,11 +10,9 @@ Eligible organizations may apply to participate in one or more Trust Domains. An
 
 <a name="participants"> </a>
 
-Search the table by name, or filter it by WHO region or participation status. Onboarded participants link to their page in this guide.
+The table lists every participating country and organization by name. Onboarded participants link to their page in this guide.
 
 {% include participant_engagement_table.html %}
-
-<script type="module" src="participants-table.js"></script>
 
 ### Participation by WHO region
 
