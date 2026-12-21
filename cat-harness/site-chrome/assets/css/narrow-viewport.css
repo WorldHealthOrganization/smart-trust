@@ -1,0 +1,151 @@
+/* Narrow viewports: nothing may widen the PAGE — bean `2r2n`.
+ *
+ * At 390 px, 105 of 249 built pages scrolled sideways (measured 2026-09-24).
+ * The rule here is the bean's: wide content scrolls INSIDE ITS OWN BOX with a
+ * visible cue, and the page itself never pans.
+ *
+ * ONE FILE, TWO WAYS IN. Themed pages link it from `_includes/head_custom.html`.
+ * The standalone viewer pages carry no theme stylesheet at all, so
+ * `withViewerNav` in `scripts/viewer-page.ts` inlines this same file when it
+ * adds the rail. A copy of these rules in each place would be two answers to
+ * "what does a table do at 390 px", free to drift apart.
+ *
+ * Every selector here is written to be safe on both kinds of page: no
+ * `.main-content` scope (a standalone page has none), the navbar excluded by
+ * name, and the theme's own `.table-wrapper` left alone, since it already does
+ * this job for Markdown tables. */
+
+@media (max-width: 799.98px) {
+  /* A table the theme did not wrap: raw HTML from a generator, or one built at
+   * runtime. `display: block` makes the table its own scroll box. Its cells
+   * still lay out as a table inside the anonymous table box. */
+  table:not(.table-wrapper > table):not(.fa-nav table) {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* THE CUE: the edge that has more content past it fades out. The fade is a
+   * MASK over the table's own pixels, driven by its own scroll position, so
+   * it needs no knowledge of the page's background. A painted cover (the
+   * usual `background-attachment: local` trick) does: the first version used
+   * `Canvas`, and on a page that is dark under a LIGHT scheme it laid a white
+   * band over the first column.
+   *
+   * A table that does not overflow has an inactive scroll timeline, so the
+   * animation has no effect and both fades stay at their initial 0: no cue
+   * where there is nothing to scroll to. A browser without scroll-driven
+   * animations shows no fade, and the table still scrolls. */
+  @supports (animation-timeline: scroll()) {
+    table:not(.table-wrapper > table):not(.fa-nav table) {
+      mask-image: linear-gradient(to right,
+        transparent 0, #000 var(--fa-cue-l),
+        #000 calc(100% - var(--fa-cue-r)), transparent 100%);
+      animation: fa-scroll-cue linear both;
+      animation-timeline: scroll(self inline);
+    }
+  }
+
+  /* A code block scrolls in its own box, which is what `pre` is for. Mermaid
+   * SOURCE sits in a `pre` until the renderer replaces it, and at 390 px a
+   * diagram's source line is longer than the screen. */
+  pre {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  /* Prose that has no break opportunity: a long path in inline code, or a
+   * glossary definition naming one. Breaking the string is better than
+   * widening the page it sits on. */
+  :not(pre) > code,
+  dd {
+    overflow-wrap: anywhere;
+  }
+}
+
+@property --fa-cue-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fa-cue-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
+@keyframes fa-scroll-cue {
+  0%   { --fa-cue-l: 0px;    --fa-cue-r: 2.5rem; }
+  12%  { --fa-cue-l: 2.5rem; }
+  88%  { --fa-cue-r: 2.5rem; }
+  100% { --fa-cue-l: 2.5rem; --fa-cue-r: 0px; }
+}
+
+
+/* Tap targets on a phone: 44 x 44 px (WCAG 2.2 SC 2.5.5) — qou bean `uimb`,
+ * audit litlfred/qou docs/audits/2026-12-11-phone-width-audit.md.
+ *
+ * At 393 px (Pixel 5) the header buttons were 41 x 39, the rail's icon tray
+ * 28 x 28, the fold twisties 24 x 24, the translation chip 23 px tall, the
+ * block-actions trigger 20 x 20, and the contents card's rows 15-20 px tall
+ * with almost no gap. The owner reviews from an Android phone.
+ *
+ * Only for a touch screen (`pointer: coarse`) under the narrow breakpoint, so a
+ * narrow desktop window keeps its density. Links inside running text are left
+ * alone (SC 2.5.8 exempts inline targets). Each rule only raises a minimum: it
+ * never shrinks or hides anything. */
+@media (max-width: 799.98px) and (pointer: coarse) {
+  /* `html body` outranks the generators' inline <style> rules for the same
+   * class, which load after this file. */
+  html body .fa-bar-search-toggle,
+  html body .fa-page-lang-toggle,
+  html body .fa-nav-head-toggle,
+  html body button.fa-nav-icon,
+  html body .fa-nav-twisty,
+  html body .ba-trigger {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* The language bar sets its own min-height with `!important`. */
+  html body .fa-page-lang-toggle {
+    min-height: 44px !important;
+  }
+
+  html body .fa-chap-open {
+    min-height: 44px;
+  }
+
+  /* Fold summaries keep `display: list-item`, so their triangle stays; they
+   * grow by padding instead. */
+  html body .fa-contents-title,
+  html body .fa-contents-sub > summary,
+  html body .fa-contents-more > summary,
+  html body .fa-landing-type > summary,
+  html body .sv-qa-sec > summary,
+  html body details.fa-nav-group > summary {
+    box-sizing: border-box;
+    min-height: 44px;
+    padding-block: 10px;
+  }
+
+  /* Rows that are a whole line: lists of links (the contents card, the rail,
+   * the landing page's lists). */
+  html body .fa-nav-row > a,
+  html body .fa-nav-sub > a,
+  html body li > a:only-child {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* The status chips under a title share one height, so the row stays even. */
+  html body .fa-translation-badges > * {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 44px;
+  }
+
+  /* The PDF / Word / formats links: short words, so a width floor too. */
+  html body .fa-doc-formats > a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

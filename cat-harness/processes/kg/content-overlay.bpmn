@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:bootstrap.processes="https://litlfred.github.io/bootstrap/v0/processes/ns/"
+                  xmlns:cat-harness.processes="https://litlfred.github.io/cat-harness/v0/processes/ns/"
+                  id="Definitions_Process_ContentOverlay" targetNamespace="https://litlfred.github.io/folio-assistant/workflows"
+                  exporter="folio-assistant" exporterVersion="1">
+  <bpmn:import namespace="https://litlfred.github.io/bootstrap/v0/processes/ns/" location="https://litlfred.github.io/bootstrap/v0/processes/ns.jsonld" importType="http://www.w3.org/ns/json-ld"/>
+  <bpmn:resource id="authoring-agent" name="Authoring agent"/>
+  <bpmn:collaboration id="Collaboration_Process_ContentOverlay">
+    <bpmn:participant id="Participant_Process_ContentOverlay" name="Overlay existing content" processRef="Process_ContentOverlay"/>
+  </bpmn:collaboration>
+  <bpmn:process id="Process_ContentOverlay" name="Overlay existing content" isExecutable="false">
+    <bpmn:documentation>Adds knowledge-graph information to content the harness did not author (a repository, a formal library, a dataset) without editing it: the source stays as its owners wrote it, the overlay lives beside it and points in, and the overlay's records reuse an existing schema, generalised if needed, before any new schema is written (owner, 2026-12-03).</bpmn:documentation>
+    <bpmn:extensionElements>
+      <cat-harness.processes:policy enforcement="strict"/>
+    </bpmn:extensionElements>
+    <bpmn:laneSet id="LaneSet_Process_ContentOverlay">
+      <bpmn:lane id="Lane_Agent" name="Authoring agent" partitionElementRef="authoring-agent">
+        <bpmn:documentation>Pins the source revision, looks for an existing schema that fits, writes the overlay beside the source and points into it by reference, and checks that the source is byte-for-byte unchanged. Never edits the ingested content.</bpmn:documentation>
+        <bpmn:flowNodeRef>Start_Overlay</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_PinSource</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_FindSchema</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Fits</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Generalise</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_WriteOverlay</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_CheckSource</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Unchanged</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Revert</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Overlaid</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_Overlay" name="New content to harness">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="Task_PinSource" name="Pin the source&#10;read-only">
+      <bpmn:documentation>Record the source's repository and revision. From here on its tree is read, never written.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="content-overlay"/></bpmn:extensionElements>
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Task_FindSchema" name="Find an existing&#10;schema to reuse">
+      <bpmn:documentation>Ask in order: content block, glossary entry, library entry, QA sidecar, reference-dataset entry. Record which were tried.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="data-modelling"/></bpmn:extensionElements>
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:outgoing>F3</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="GW_Fits" name="Fits as is?">
+      <bpmn:incoming>F3</bpmn:incoming>
+      <bpmn:outgoing>F4</bpmn:outgoing>
+      <bpmn:outgoing>F5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="Task_Generalise" name="Generalise the&#10;nearest schema">
+      <bpmn:documentation>Extend the closest schema with only the fields that carry new behaviour. A new schema only when none can be extended, with the reasons in the PR.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="schema-management"/></bpmn:extensionElements>
+      <bpmn:incoming>F5</bpmn:incoming>
+      <bpmn:outgoing>F6</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Task_WriteOverlay" name="Write the overlay&#10;beside the source">
+      <bpmn:documentation>Overlay records live under the instance's own directory and point into the source by typed reference; the source never names its overlay.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="content-overlay"/></bpmn:extensionElements>
+      <bpmn:incoming>F4</bpmn:incoming>
+      <bpmn:incoming>F6</bpmn:incoming>
+      <bpmn:incoming>F10</bpmn:incoming>
+      <bpmn:outgoing>F7</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Task_CheckSource" name="Check the source&#10;is unchanged">
+      <bpmn:documentation>Empty diff against the pinned revision, and no source path in the overlay's commit.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="content-overlay"/></bpmn:extensionElements>
+      <bpmn:incoming>F7</bpmn:incoming>
+      <bpmn:outgoing>F8</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="GW_Unchanged" name="Unchanged?">
+      <bpmn:incoming>F8</bpmn:incoming>
+      <bpmn:outgoing>F9</bpmn:outgoing>
+      <bpmn:outgoing>F11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="Task_Revert" name="Revert the source&#10;edit, move it over">
+      <bpmn:documentation>Undo the edit to the source and carry the information it held into the overlay instead.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="content-overlay"/></bpmn:extensionElements>
+      <bpmn:incoming>F9</bpmn:incoming>
+      <bpmn:outgoing>F10</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="End_Overlaid" name="Overlaid">
+      <bpmn:incoming>F11</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="Start_Overlay" targetRef="Task_PinSource"/>
+    <bpmn:sequenceFlow id="F2" sourceRef="Task_PinSource" targetRef="Task_FindSchema"/>
+    <bpmn:sequenceFlow id="F3" sourceRef="Task_FindSchema" targetRef="GW_Fits"/>
+    <bpmn:sequenceFlow id="F4" name="yes" sourceRef="GW_Fits" targetRef="Task_WriteOverlay"/>
+    <bpmn:sequenceFlow id="F5" name="no" sourceRef="GW_Fits" targetRef="Task_Generalise"/>
+    <bpmn:sequenceFlow id="F6" sourceRef="Task_Generalise" targetRef="Task_WriteOverlay"/>
+    <bpmn:sequenceFlow id="F7" sourceRef="Task_WriteOverlay" targetRef="Task_CheckSource"/>
+    <bpmn:sequenceFlow id="F8" sourceRef="Task_CheckSource" targetRef="GW_Unchanged"/>
+    <bpmn:sequenceFlow id="F9" name="no" sourceRef="GW_Unchanged" targetRef="Task_Revert"/>
+    <bpmn:sequenceFlow id="F10" sourceRef="Task_Revert" targetRef="Task_WriteOverlay"/>
+    <bpmn:sequenceFlow id="F11" name="yes" sourceRef="GW_Unchanged" targetRef="End_Overlaid"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Process_ContentOverlay">
+    <bpmndi:BPMNPlane id="Plane_Process_ContentOverlay" bpmnElement="Collaboration_Process_ContentOverlay">
+      <bpmndi:BPMNShape id="Shape_Participant" bpmnElement="Participant_Process_ContentOverlay" isHorizontal="true"><dc:Bounds x="100" y="40" width="1300" height="360"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Agent" bpmnElement="Lane_Agent" isHorizontal="true"><dc:Bounds x="130" y="40" width="1270" height="360"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Start" bpmnElement="Start_Overlay"><dc:Bounds x="172" y="152" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="140" y="194" width="100" height="40"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_PinSource" bpmnElement="Task_PinSource"><dc:Bounds x="250" y="130" width="120" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_FindSchema" bpmnElement="Task_FindSchema"><dc:Bounds x="410" y="130" width="120" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_Fits" bpmnElement="GW_Fits" isMarkerVisible="true"><dc:Bounds x="570" y="145" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="560" y="120" width="70" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Generalise" bpmnElement="Task_Generalise"><dc:Bounds x="660" y="270" width="120" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_WriteOverlay" bpmnElement="Task_WriteOverlay"><dc:Bounds x="820" y="130" width="120" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_CheckSource" bpmnElement="Task_CheckSource"><dc:Bounds x="980" y="130" width="120" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_Unchanged" bpmnElement="GW_Unchanged" isMarkerVisible="true"><dc:Bounds x="1140" y="145" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="1130" y="120" width="70" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Revert" bpmnElement="Task_Revert"><dc:Bounds x="980" y="270" width="120" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End" bpmnElement="End_Overlaid"><dc:Bounds x="1282" y="152" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1250" y="194" width="100" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_F1" bpmnElement="F1"><di:waypoint x="208" y="170"/><di:waypoint x="250" y="170"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F2" bpmnElement="F2"><di:waypoint x="370" y="170"/><di:waypoint x="410" y="170"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F3" bpmnElement="F3"><di:waypoint x="530" y="170"/><di:waypoint x="570" y="170"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F4" bpmnElement="F4"><di:waypoint x="620" y="170"/><di:waypoint x="820" y="170"/><bpmndi:BPMNLabel><dc:Bounds x="700" y="150" width="30" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F5" bpmnElement="F5"><di:waypoint x="595" y="195"/><di:waypoint x="595" y="310"/><di:waypoint x="660" y="310"/><bpmndi:BPMNLabel><dc:Bounds x="600" y="240" width="30" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F6" bpmnElement="F6"><di:waypoint x="780" y="310"/><di:waypoint x="860" y="310"/><di:waypoint x="860" y="210"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F7" bpmnElement="F7"><di:waypoint x="940" y="170"/><di:waypoint x="980" y="170"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F8" bpmnElement="F8"><di:waypoint x="1100" y="170"/><di:waypoint x="1140" y="170"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F9" bpmnElement="F9"><di:waypoint x="1165" y="195"/><di:waypoint x="1165" y="310"/><di:waypoint x="1100" y="310"/><bpmndi:BPMNLabel><dc:Bounds x="1170" y="240" width="30" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F10" bpmnElement="F10"><di:waypoint x="980" y="310"/><di:waypoint x="900" y="310"/><di:waypoint x="900" y="210"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F11" bpmnElement="F11"><di:waypoint x="1190" y="170"/><di:waypoint x="1282" y="170"/><bpmndi:BPMNLabel><dc:Bounds x="1220" y="150" width="30" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

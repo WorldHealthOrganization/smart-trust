@@ -1,0 +1,688 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Structured submission input",
+  "description": "One record of a declared kind, to be carried to the process the kind is bound to. `record` must meet the kind's own contract, given under `definitions`.",
+  "type": "object",
+  "required": [
+    "kind",
+    "record"
+  ],
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "bib-review",
+        "block-feedback",
+        "block-question",
+        "block-error",
+        "block-reproducer",
+        "block-suggestion",
+        "translation-adjudication"
+      ],
+      "description": "The submission kind (schemas/submission-kinds.ts)."
+    },
+    "record": {
+      "description": "The record, as the kind's contract defines it."
+    },
+    "repo": {
+      "type": "string",
+      "pattern": "^[\\w.-]+/[\\w.-]+$",
+      "description": "owner/name: where the transport files it."
+    },
+    "url": {
+      "type": "string",
+      "description": "The page the record is about, for the reader of the issue."
+    }
+  },
+  "definitions": {
+    "bib-review": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "const": "folio-bib-review/v1"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "adjudicate",
+            "feedback",
+            "provenance",
+            "add-reference"
+          ]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "block": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "key": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:+-]*$"
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "supports",
+            "partially-supports",
+            "does-not-support",
+            "wrong-reference",
+            "cannot-verify"
+          ]
+        },
+        "actor": {
+          "minItems": 1,
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "agent"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "feedback": {
+          "type": "string",
+          "maxLength": 6000
+        },
+        "provenance": {
+          "type": "object",
+          "properties": {
+            "page": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "toPage": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "regions": {
+              "maxItems": 40,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "y": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "w": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "h": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "w",
+                  "h"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "head": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "tail": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "length": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "quote": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "access": {
+              "default": "restricted",
+              "type": "string",
+              "enum": [
+                "open",
+                "restricted"
+              ]
+            },
+            "store": {
+              "type": "string",
+              "enum": [
+                "public",
+                "private",
+                "remote"
+              ]
+            },
+            "source": {
+              "type": "string",
+              "format": "uri"
+            },
+            "retrieved": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "fixity": {
+              "type": "object",
+              "properties": {
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "version": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "page",
+            "retrieved"
+          ],
+          "additionalProperties": false
+        },
+        "reference": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:+-]*$"
+            },
+            "citation": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8000
+            },
+            "dc": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "creator": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "date": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "identifier": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "publisher": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "type": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "language": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "source": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "relation": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "rights": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "description": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "subject": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "contributor": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "format": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "coverage": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
+            "pdf": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "additionalProperties": false
+        },
+        "ingest": {
+          "type": "string",
+          "enum": [
+            "none",
+            "snapshot",
+            "deep"
+          ]
+        }
+      },
+      "required": [
+        "$schema",
+        "action",
+        "content",
+        "block",
+        "actor"
+      ],
+      "additionalProperties": false,
+      "title": "Reference review",
+      "description": "Review a bibliographic reference as one block uses it: a verdict, feedback, its provenance, or a missing reference."
+    },
+    "block-feedback": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "minLength": 1
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1
+        },
+        "block": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "General",
+            "Technical",
+            "Editorial"
+          ]
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 1
+        },
+        "proposed": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "type",
+        "comment"
+      ],
+      "additionalProperties": false,
+      "title": "Feedback on the document",
+      "description": "Comment on one block of the working document. Opened from a 📣 feedback link on the site."
+    },
+    "block-question": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "minLength": 1
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1
+        },
+        "block": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tried": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "question"
+      ],
+      "additionalProperties": false,
+      "title": "Question about the document",
+      "description": "Ask about one section: a step you did not follow, a term, or why something holds. Opened from a block's panel on the site."
+    },
+    "block-error": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "minLength": 1
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1
+        },
+        "block": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Mathematical error",
+            "Physics or data error",
+            "Wrong or missing reference",
+            "Typo or wording",
+            "Broken link, formula or page",
+            "Other"
+          ]
+        },
+        "what": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "category",
+        "what"
+      ],
+      "additionalProperties": false,
+      "title": "Error in the document",
+      "description": "Report an error in one section: mathematics, data, a reference, wording, or a broken link or formula. A report, not a fix. Opened from a block's panel on the site."
+    },
+    "block-reproducer": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "minLength": 1
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1
+        },
+        "block": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "language": {
+          "type": "string",
+          "enum": [
+            "Lean",
+            "Python",
+            "Rust",
+            "TypeScript",
+            "Shell",
+            "Other"
+          ]
+        },
+        "problem": {
+          "type": "string",
+          "minLength": 1
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "output": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "language",
+        "problem",
+        "code",
+        "output"
+      ],
+      "additionalProperties": false,
+      "title": "Problem shown by code",
+      "description": "Report a problem in one section with code that shows it: a Lean counterexample, a failing test, a wrong number. A report, not a fix: a fix goes in a pull request."
+    },
+    "block-suggestion": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "minLength": 1
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1
+        },
+        "block": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "change": {
+          "type": "string",
+          "minLength": 1
+        },
+        "why": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "change",
+        "why"
+      ],
+      "additionalProperties": false,
+      "title": "Suggested change to the document",
+      "description": "New wording for one section, made in the ✍ suggest editor on the site: the change as a diff, and why. An editor takes it into a pull request."
+    },
+    "translation-adjudication": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "layer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "items": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "locale": {
+                "type": "string"
+              },
+              "catalogue": {
+                "type": "string"
+              },
+              "verdict": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "locale",
+              "catalogue",
+              "verdict"
+            ],
+            "additionalProperties": {}
+          }
+        }
+      },
+      "required": [
+        "layer",
+        "items"
+      ],
+      "additionalProperties": {},
+      "title": "Translation review",
+      "description": "Translations a reviewer found acceptable, and mistranslations with suggested text. Filed from the translation review page and a block's 🌐 pane."
+    }
+  }
+}
