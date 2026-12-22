@@ -1,0 +1,60 @@
+{
+  "$schema": "tool-definition/v1",
+  "tool": {
+    "id": "site-search-offload",
+    "title": "Site search offload",
+    "description": "Moves the split search indexes (`search-data.json`, every scope and every prebuilt index the manifest names) off the published site and onto the layer's declared route-keyed branch store, the directory with id `search-index`, written wholesale by `branch-store`'s `publishRoute`. The manifest stays in the site and gains `base`: the raw GitHub URL of that directory at the commit the publish pushed, which the theme's search reads (raw GitHub answers cross-origin reads; a GitHub Release asset does not). A layer that declares no such directory, or a push that fails, keeps search in the site. Run by a root publish after the split (owner, 2026-12-15: the indexes were about half of a folio's gh-pages, which passed GitHub Pages' 1 GB limit).",
+    "install": {
+      "none": true
+    },
+    "invoke": {
+      "shell": "bun run cat-harness-tools/scripts/search-offload.ts --dir _site --repo ."
+    },
+    "io": {
+      "inputs": [
+        {
+          "name": "scopes",
+          "schema": {
+            "$type": "RepoPath"
+          },
+          "description": "`_site/assets/js/search/` as the split wrote it, and `_site/assets/js/search-data.json`.",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "manifest",
+          "schema": {
+            "$type": "RepoPath"
+          },
+          "description": "`_site/assets/js/search/manifest.json` with `base` set; the index files on the declared branch store."
+        }
+      ]
+    },
+    "satisfies": [
+      "docs-generation"
+    ],
+    "requires": {
+      "runtime": [
+        "bun",
+        "git"
+      ],
+      "network": true
+    },
+    "remedies": [
+      {
+        "host": "github.com",
+        "none": "The store is a branch on the layer's GitHub remote. With no host the push fails, every file goes back into the site and search is served from there, as before."
+      }
+    ],
+    "downstream": {
+      "output": "assets/js/search/manifest.json",
+      "inputs": [
+        "the split search indexes",
+        "the layer's declared `search-index` branch store"
+      ],
+      "judgedAt": "published",
+      "verifier": "search-scopes"
+    }
+  }
+}
