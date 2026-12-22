@@ -1,0 +1,203 @@
+{
+  "$id": "https://litlfred.github.io/folio-assistant/cat-harness/skills/propose-and-cull/output.schema.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Propose and Cull Output",
+  "description": "What was proposed, one verdict per declared cull, and the facts the outcome gateway (decisions/cull-outcome.dmn) reads. The outcome is computed from the facts, never written by the producer.",
+  "type": "object",
+  "required": [
+    "proposal",
+    "verdicts",
+    "facts",
+    "round"
+  ],
+  "properties": {
+    "proposal": {
+      "type": "object",
+      "required": [
+        "ref",
+        "sha256"
+      ],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Where the proposal is: a path, commit, PR or bean."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{12,64}$",
+          "description": "Hash of the proposal the verdicts saw. Edit the proposal and every verdict goes stale."
+        }
+      },
+      "additionalProperties": false
+    },
+    "verdicts": {
+      "type": "array",
+      "description": "One entry per declared cull, in the order run.",
+      "items": {
+        "type": "object",
+        "required": [
+          "cull",
+          "verdict",
+          "by"
+        ],
+        "properties": {
+          "cull": {
+            "type": "string",
+            "minLength": 1
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "warn",
+              "n/a",
+              "could-not-decide"
+            ],
+            "description": "pass/fail/warn/n/a as in block-qa; could-not-decide when the check could not run, examined nothing, or reviewers disagree. could-not-decide is never a pass."
+          },
+          "by": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Who or what wrote the verdict. Must not be the producer of the proposal."
+          },
+          "findings": {
+            "type": "string",
+            "description": "What failed or could not be decided, for the repair step to read."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "facts": {
+      "type": "object",
+      "required": [
+        "personRequired",
+        "undecided",
+        "failed",
+        "repairsLeft"
+      ],
+      "description": "The decision-table inputs, derived from the verdicts and the input.",
+      "properties": {
+        "personRequired": {
+          "type": "string",
+          "enum": [
+            "yes",
+            "no"
+          ]
+        },
+        "undecided": {
+          "type": "string",
+          "enum": [
+            "yes",
+            "no"
+          ]
+        },
+        "failed": {
+          "type": "string",
+          "enum": [
+            "yes",
+            "no"
+          ]
+        },
+        "repairsLeft": {
+          "type": "string",
+          "enum": [
+            "yes",
+            "no"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Repair rounds spent so far."
+    },
+    "stagingLinks": {
+      "$ref": "#/definitions/stagingLinks",
+      "description": "When the question asks the person to look at changed pages: the staging preview, one deep link per changed page with the same page on main, shown in the chat copy. When there is no preview, say so in `missing`. Rule: cat-harness skills/authoring/content-lifecycle/feedback-deep-links.md."
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "stagingLinks": {
+      "title": "Staging links",
+      "description": "The staging preview of the work a request for feedback is about: one deep link per changed page (the page and the anchor where the change sits) with the same page on main as `before`. Mirrors StagingComparison in schemas/sdlc/staging.ts. The rule is skills/authoring/content-lifecycle/feedback-deep-links.md. Copied inline as `definitions.stagingLinks` into every skill contract that carries it; schemas/staging.test.ts fails when a copy drifts.",
+      "type": "object",
+      "required": [
+        "branch",
+        "slug",
+        "branchUrl",
+        "mainBaseUrl",
+        "stagingBaseUrl",
+        "pages"
+      ],
+      "properties": {
+        "branch": {
+          "type": "string",
+          "description": "Feature branch name."
+        },
+        "slug": {
+          "type": "string",
+          "description": "Branch slug used in the staging URL path."
+        },
+        "branchUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "pr": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "mainBaseUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "stagingBaseUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "pages": {
+          "type": "array",
+          "description": "One entry per changed page, deep-linked; from the change's rendered-impact list, never chosen by judgement.",
+          "items": {
+            "type": "object",
+            "required": [
+              "title"
+            ],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "before": {
+                "type": "string",
+                "format": "uri",
+                "description": "Same page on main; absent for a new page."
+              },
+              "after": {
+                "type": "string",
+                "format": "uri",
+                "description": "The page on the staging preview, with the anchor where the change sits; absent for a deleted page."
+              },
+              "summary": {
+                "type": "string",
+                "description": "What to look at on this page."
+              }
+            }
+          }
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What could not be linked, said rather than hidden: no preview yet (and when it will exist), no page list computed, or a changed page the publish ref does not hold."
+        }
+      },
+      "$comment": "Copy of cat-harness schemas/staging-comparison.schema.json; cat-harness schemas/staging.test.ts fails when a copy drifts."
+    }
+  }
+}
