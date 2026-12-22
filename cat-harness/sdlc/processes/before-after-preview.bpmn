@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:bootstrap.processes="https://litlfred.github.io/bootstrap/v0/processes/ns/"
+                  xmlns:cat-harness.processes="https://litlfred.github.io/cat-harness/v0/processes/ns/"
+                  id="Definitions_Process_BeforeAfterPreview" targetNamespace="https://litlfred.github.io/folio-assistant/workflows"
+                  exporter="folio-assistant" exporterVersion="1">
+  <bpmn:import namespace="https://litlfred.github.io/bootstrap/v0/processes/ns/" location="https://litlfred.github.io/bootstrap/v0/processes/ns.jsonld" importType="http://www.w3.org/ns/json-ld"/>
+  <bpmn:resource id="authoring-agent" name="Authoring agent"/>
+  <bpmn:resource id="feedback-provider" name="Feedback provider"/>
+  <bpmn:collaboration id="Collaboration_Process_BeforeAfterPreview">
+    <bpmn:participant id="Participant_Process_BeforeAfterPreview" name="Before/after preview" processRef="Process_BeforeAfterPreview"/>
+  </bpmn:collaboration>
+  <bpmn:process id="Process_BeforeAfterPreview" name="Before/after preview" isExecutable="false">
+    <bpmn:documentation>Show a reviewer a change to anything rendered (a docs site, a paper's PDF, a FHIR IG, a deck, a screen) as a fair before/after pair with a count, and turn what the reviewer says into work. Reusable: any process whose step changes a rendered surface calls this one rather than restating it. Rules: skill before-after-preview. Owner, 2026-12-04, on a mockup with notes drawn inside it: 'mixing mockup explanations in the mockup --- horrible practice ... just separate before and after with explanations attached', and 'why did you not make this a bpmn to be reused?'.</bpmn:documentation>
+    <bpmn:extensionElements>
+      <cat-harness.processes:policy enforcement="strict"/>
+    </bpmn:extensionElements>
+    <bpmn:laneSet id="LaneSet_Process_BeforeAfterPreview">
+      <bpmn:lane id="Lane_Agent" name="Authoring agent" partitionElementRef="authoring-agent">
+        <bpmn:documentation>Made the change. Builds, captures, measures and publishes the preview; never decides that it is good.</bpmn:documentation>
+        <bpmn:flowNodeRef>Start_BAP</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A_Build</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A_Capture</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A_Measure</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Ready</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A_Publish</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A_Work</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Changes</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Reviewer" name="Reviewer" partitionElementRef="feedback-provider">
+        <bpmn:documentation>The person or agent the preview is for. Did not make the change.</bpmn:documentation>
+        <bpmn:flowNodeRef>R_Look</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Feedback</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Accepted</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_BAP" name="A rendered change to show"/>
+    <bpmn:task id="A_Build" name="One build, one variable">
+      <bpmn:documentation>Prefer one build with the change toggled; else base and head built with the same tooling; a local build against a published one only as a last resort, said in the first line. Record which (skill §1).</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="before-after-preview"/></bpmn:extensionElements>
+    </bpmn:task>
+    <bpmn:task id="A_Capture" name="Capture both shots, settled">
+      <bpmn:documentation>Lazy media eager, one full scroll, network idle, fonts ready, smooth scrolling off; then shoot before and after at each viewport and scheme that matters (skill §2, §4). Record whether scrollY and a reference element's top match.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="before-after-preview"/></bpmn:extensionElements>
+    </bpmn:task>
+    <bpmn:task id="A_Measure" name="Count k of n, with the method">
+      <bpmn:documentation>A yes/no question asked at many positions, before and after, from the rendered geometry; the method tried on a known positive and a known negative first (skill §3).</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="before-after-preview"/></bpmn:extensionElements>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="GW_Ready" name="Ready to show?">
+      <bpmn:documentation>Computed from two measured facts: do the shots line up, and does the count carry a validated method.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <cat-harness.processes:decision ref="decisions/preview-check.dmn#Decision_PreviewCheck"/>
+      </bpmn:extensionElements>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="A_Publish" name="Publish clean pairs, words outside">
+      <bpmn:documentation>Each picture shows only the rendered page: no arrows, boxes, labels or notes drawn on it, and before and after are separate images, never one composite. Every explanation goes outside the picture: a label in words ("Before, phone, light"), alt text saying what to see, the count and its method, and the one-line status with what was not checked (skill §5, §6). Published as one private page updated in place, linked from the PR.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="before-after-preview"/></bpmn:extensionElements>
+    </bpmn:task>
+    <bpmn:task id="R_Look" name="Look and comment">
+      <bpmn:documentation>The reviewer compares the pairs and reads the count; each comment names a pair or a position.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="staging-review"/></bpmn:extensionElements>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="GW_Feedback" name="Changes asked for?">
+      <bpmn:documentation>`yes` turns the comments into work; `no` accepts the change as shown.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <cat-harness.processes:judgement reason="What the reviewer wants changed is the reviewer's call on what they saw; no recurring input decides it."/>
+      </bpmn:extensionElements>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="End_Accepted" name="Accepted as shown"/>
+    <bpmn:task id="A_Work" name="Turn comments into work items">
+      <bpmn:documentation>One work item per comment, linking the pair it is about (skill §8). The revised change comes back through this process.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="before-after-preview"/></bpmn:extensionElements>
+    </bpmn:task>
+    <bpmn:endEvent id="End_Changes" name="Changes queued"/>
+    <bpmn:sequenceFlow id="SF_BAP_1" sourceRef="Start_BAP" targetRef="A_Build"/>
+    <bpmn:sequenceFlow id="SF_BAP_2" sourceRef="A_Build" targetRef="A_Capture"/>
+    <bpmn:sequenceFlow id="SF_BAP_3" sourceRef="A_Capture" targetRef="A_Measure"/>
+    <bpmn:sequenceFlow id="SF_BAP_4" sourceRef="A_Measure" targetRef="GW_Ready"/>
+    <bpmn:sequenceFlow id="SF_BAP_Recapture" name="recapture" sourceRef="GW_Ready" targetRef="A_Capture"/>
+    <bpmn:sequenceFlow id="SF_BAP_Measure" name="measure" sourceRef="GW_Ready" targetRef="A_Measure"/>
+    <bpmn:sequenceFlow id="SF_BAP_Publish" name="publish" sourceRef="GW_Ready" targetRef="A_Publish"/>
+    <bpmn:sequenceFlow id="SF_BAP_5" sourceRef="A_Publish" targetRef="R_Look"/>
+    <bpmn:sequenceFlow id="SF_BAP_6" sourceRef="R_Look" targetRef="GW_Feedback"/>
+    <bpmn:sequenceFlow id="SF_BAP_No" name="no" sourceRef="GW_Feedback" targetRef="End_Accepted"/>
+    <bpmn:sequenceFlow id="SF_BAP_Yes" name="yes" sourceRef="GW_Feedback" targetRef="A_Work"/>
+    <bpmn:sequenceFlow id="SF_BAP_7" sourceRef="A_Work" targetRef="End_Changes"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Process_BeforeAfterPreview">
+    <bpmndi:BPMNPlane id="Plane_Process_BeforeAfterPreview" bpmnElement="Collaboration_Process_BeforeAfterPreview">
+      <bpmndi:BPMNShape id="Shape_Participant_Process_BeforeAfterPreview" bpmnElement="Participant_Process_BeforeAfterPreview" isHorizontal="true"><dc:Bounds x="160" y="80" width="1160" height="340" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Agent" bpmnElement="Lane_Agent" isHorizontal="true"><dc:Bounds x="190" y="80" width="1130" height="170" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Reviewer" bpmnElement="Lane_Reviewer" isHorizontal="true"><dc:Bounds x="190" y="250" width="1130" height="170" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Start_BAP" bpmnElement="Start_BAP"><dc:Bounds x="262" y="147" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_A_Build" bpmnElement="A_Build"><dc:Bounds x="330" y="105" width="120" height="120" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_A_Capture" bpmnElement="A_Capture"><dc:Bounds x="490" y="105" width="120" height="120" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_A_Measure" bpmnElement="A_Measure"><dc:Bounds x="650" y="105" width="120" height="120" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_Ready" bpmnElement="GW_Ready" isMarkerVisible="true"><dc:Bounds x="820" y="140" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_A_Publish" bpmnElement="A_Publish"><dc:Bounds x="910" y="105" width="120" height="120" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_A_Work" bpmnElement="A_Work"><dc:Bounds x="1100" y="105" width="120" height="120" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Changes" bpmnElement="End_Changes"><dc:Bounds x="1262" y="147" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_R_Look" bpmnElement="R_Look"><dc:Bounds x="910" y="275" width="120" height="120" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_Feedback" bpmnElement="GW_Feedback" isMarkerVisible="true"><dc:Bounds x="1080" y="310" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Accepted" bpmnElement="End_Accepted"><dc:Bounds x="1262" y="317" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_SF_BAP_1" bpmnElement="SF_BAP_1"><di:waypoint x="298" y="165" /><di:waypoint x="330" y="165" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BAP_2" bpmnElement="SF_BAP_2"><di:waypoint x="450" y="165" /><di:waypoint x="490" y="165" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BAP_3" bpmnElement="SF_BAP_3"><di:waypoint x="610" y="165" /><di:waypoint x="650" y="165" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BAP_4" bpmnElement="SF_BAP_4"><di:waypoint x="770" y="165" /><di:waypoint x="820" y="165" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BAP_Recapture" bpmnElement="SF_BAP_Recapture"><di:waypoint x="845" y="140" /><di:waypoint x="845" y="92" /><di:waypoint x="550" y="92" /><di:waypoint x="550" y="105" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BAP_Measure" bpmnElement="SF_BAP_Measure"><di:waypoint x="845" y="190" /><di:waypoint x="845" y="238" /><di:waypoint x="710" y="238" /><di:waypoint x="710" y="225" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BAP_Publish" bpmnElement="SF_BAP_Publish"><di:waypoint x="870" y="165" /><di:waypoint x="910" y="165" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BAP_5" bpmnElement="SF_BAP_5"><di:waypoint x="970" y="225" /><di:waypoint x="970" y="275" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BAP_6" bpmnElement="SF_BAP_6"><di:waypoint x="1030" y="335" /><di:waypoint x="1080" y="335" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BAP_No" bpmnElement="SF_BAP_No"><di:waypoint x="1130" y="335" /><di:waypoint x="1262" y="335" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BAP_Yes" bpmnElement="SF_BAP_Yes"><di:waypoint x="1105" y="310" /><di:waypoint x="1105" y="225" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BAP_7" bpmnElement="SF_BAP_7"><di:waypoint x="1220" y="165" /><di:waypoint x="1262" y="165" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

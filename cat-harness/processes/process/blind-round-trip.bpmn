@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:bootstrap.processes="https://litlfred.github.io/bootstrap/v0/processes/ns/"
+                  xmlns:cat-harness.processes="https://litlfred.github.io/cat-harness/v0/processes/ns/"
+                  id="Definitions_Process_BlindRoundTrip" targetNamespace="https://litlfred.github.io/folio-assistant/workflows"
+                  exporter="folio-assistant" exporterVersion="1">
+  <bpmn:import namespace="https://litlfred.github.io/bootstrap/v0/processes/ns/" location="https://litlfred.github.io/bootstrap/v0/processes/ns.jsonld" importType="http://www.w3.org/ns/json-ld"/>
+  <bpmn:resource id="authoring-agent" name="Authoring agent"/>
+  <bpmn:resource id="blind-checker" name="Blind checker"/>
+  <bpmn:resource id="adjudicator" name="Adjudicator"/>
+  <bpmn:collaboration id="Collaboration_Process_BlindRoundTrip">
+    <bpmn:participant id="Participant_Process_BlindRoundTrip" name="Blind round trip" processRef="Process_BlindRoundTrip"/>
+  </bpmn:collaboration>
+  <bpmn:process id="Process_BlindRoundTrip" name="Blind round trip" isExecutable="false">
+    <bpmn:documentation>The cull every piece of agent-written content gets (req:propose-and-cull#blind-round-trip): a second party that did not write it reconstructs what it says from the content alone, and a third compares that reconstruction with what the content was meant to say. The process is general; the content kind overlays it (decisions/round-trip-method.dmn): translation is back-translated, code is restated as behaviour, narrative is restated as claims. Owner, 2026-12-04: 'any agentic developed content (translation, code, narrative) always needs blind round trip QAs. Heavily context dependent what QA is, but general processes that overlay context based on content being developed, processes being run.' Rules: untainted-verification.</bpmn:documentation>
+    <bpmn:extensionElements>
+      <cat-harness.processes:policy enforcement="strict"/>
+    </bpmn:extensionElements>
+    <bpmn:laneSet id="LaneSet_Process_BlindRoundTrip">
+      <bpmn:lane id="Lane_Agent" name="Producer" partitionElementRef="authoring-agent">
+        <bpmn:documentation>Wrote the content. May record only that no round trip could run; never a verdict.</bpmn:documentation>
+        <bpmn:flowNodeRef>Start_BRT</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Method</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Dispatch</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A_RecordNA</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_NotVerified</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Checker" name="Blind checker" partitionElementRef="blind-checker">
+        <bpmn:documentation>Sees only what the criterion's checker_sees declares, uses no tools, and says so (TOOLS_USED). Never the producer.</bpmn:documentation>
+        <bpmn:flowNodeRef>C_Reconstruct</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Call_Translation</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Translation</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Adjudicator" name="Adjudicator" partitionElementRef="adjudicator">
+        <bpmn:documentation>Sees the reconstruction and the statement of intent, never the content itself, and names each drift.</bpmn:documentation>
+        <bpmn:flowNodeRef>J_Compare</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>A_Record</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Verified</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_BRT" name="Agent-written content to check"/>
+    <bpmn:exclusiveGateway id="GW_Method" name="Which round trip?">
+      <bpmn:documentation>Computed, never chosen: decisions/round-trip-method.dmn reads the content kind the artefact's node declares.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <cat-harness.processes:decision ref="decisions/round-trip-method.dmn#Decision_RoundTripMethod"/>
+      </bpmn:extensionElements>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="GW_Dispatch" name="Two parties available?">
+      <bpmn:documentation>Can a checker and an adjudicator be dispatched as two separate parties, neither of them the producer?</bpmn:documentation>
+      <bpmn:extensionElements>
+        <cat-harness.processes:judgement reason="Whether a second and a third untainted party can be dispatched is known only by attempting the dispatch; the attempt's result decides, and no recurring input exists for a table to key on."/>
+      </bpmn:extensionElements>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="A_RecordNA" name="Record could not decide">
+      <bpmn:documentation>One entry, result n/a with dispatch unavailable or no method for this kind, and the reason. It is never a pass, and the QA report says so. The only entry the producer may write.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="untainted-verification"/></bpmn:extensionElements>
+    </bpmn:task>
+    <bpmn:endEvent id="End_NotVerified" name="Not verified"/>
+    <bpmn:callActivity id="Call_Translation" name="Translation round trip" calledElement="Process_TranslationRoundTrip">
+      <bpmn:documentation>The translation overlay: back-translate the target, adjudicate against the source.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="untainted-verification"/></bpmn:extensionElements>
+    </bpmn:callActivity>
+    <bpmn:endEvent id="End_Translation" name="Translation verdicts recorded"/>
+    <bpmn:task id="C_Reconstruct" name="Reconstruct from the content alone">
+      <bpmn:documentation>Code: state what the code does. Narrative: list the claims it makes. Given only checker_sees; the requirement, outline or sources it was written from are withheld.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="untainted-verification"/></bpmn:extensionElements>
+    </bpmn:task>
+    <bpmn:task id="J_Compare" name="Compare with the intent, name each drift">
+      <bpmn:documentation>Compare the reconstruction with the requirement, outline or sources. Drift is a claim or behaviour added, dropped, weakened, strengthened or reversed; wording, order and style are not drift.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="untainted-verification"/></bpmn:extensionElements>
+    </bpmn:task>
+    <bpmn:task id="A_Record" name="Record both witnesses">
+      <bpmn:documentation>Write pass, warn or fail, with the checker's reconstruction, the adjudicator's findings, and both parties' tools_used, hashed to the content. Editing the content makes the verdict stale.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="untainted-verification"/></bpmn:extensionElements>
+    </bpmn:task>
+    <bpmn:endEvent id="End_Verified" name="Verdicts recorded"/>
+    <bpmn:sequenceFlow id="SF_BRT_1" sourceRef="Start_BRT" targetRef="GW_Method"/>
+    <bpmn:sequenceFlow id="SF_BRT_Translation" name="translation" sourceRef="GW_Method" targetRef="Call_Translation"/>
+    <bpmn:sequenceFlow id="SF_BRT_2" sourceRef="Call_Translation" targetRef="End_Translation"/>
+    <bpmn:sequenceFlow id="SF_BRT_Reconstruct" name="reconstruct" sourceRef="GW_Method" targetRef="GW_Dispatch"/>
+    <bpmn:sequenceFlow id="SF_BRT_None" name="none" sourceRef="GW_Method" targetRef="A_RecordNA"/>
+    <bpmn:sequenceFlow id="SF_BRT_No" name="no" sourceRef="GW_Dispatch" targetRef="A_RecordNA"/>
+    <bpmn:sequenceFlow id="SF_BRT_3" sourceRef="A_RecordNA" targetRef="End_NotVerified"/>
+    <bpmn:sequenceFlow id="SF_BRT_Yes" name="yes" sourceRef="GW_Dispatch" targetRef="C_Reconstruct"/>
+    <bpmn:sequenceFlow id="SF_BRT_4" sourceRef="C_Reconstruct" targetRef="J_Compare"/>
+    <bpmn:sequenceFlow id="SF_BRT_5" sourceRef="J_Compare" targetRef="A_Record"/>
+    <bpmn:sequenceFlow id="SF_BRT_6" sourceRef="A_Record" targetRef="End_Verified"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Process_BlindRoundTrip">
+    <bpmndi:BPMNPlane id="Plane_Process_BlindRoundTrip" bpmnElement="Collaboration_Process_BlindRoundTrip">
+      <bpmndi:BPMNShape id="Shape_Participant_Process_BlindRoundTrip" bpmnElement="Participant_Process_BlindRoundTrip" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1160" height="510" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Agent" bpmnElement="Lane_Agent" isHorizontal="true"><dc:Bounds x="190" y="80" width="1130" height="170" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Checker" bpmnElement="Lane_Checker" isHorizontal="true"><dc:Bounds x="190" y="250" width="1130" height="170" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Adjudicator" bpmnElement="Lane_Adjudicator" isHorizontal="true"><dc:Bounds x="190" y="420" width="1130" height="170" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Start_BRT" bpmnElement="Start_BRT"><dc:Bounds x="262" y="147" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_Method" bpmnElement="GW_Method" isMarkerVisible="true"><dc:Bounds x="330" y="140" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_Dispatch" bpmnElement="GW_Dispatch" isMarkerVisible="true"><dc:Bounds x="500" y="140" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_A_RecordNA" bpmnElement="A_RecordNA"><dc:Bounds x="640" y="105" width="120" height="120" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_NotVerified" bpmnElement="End_NotVerified"><dc:Bounds x="1252" y="147" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Call_Translation" bpmnElement="Call_Translation"><dc:Bounds x="295" y="275" width="120" height="120" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Translation" bpmnElement="End_Translation"><dc:Bounds x="232" y="317" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_C_Reconstruct" bpmnElement="C_Reconstruct"><dc:Bounds x="640" y="275" width="120" height="120" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_J_Compare" bpmnElement="J_Compare"><dc:Bounds x="820" y="445" width="120" height="120" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_A_Record" bpmnElement="A_Record"><dc:Bounds x="1000" y="445" width="120" height="120" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Verified" bpmnElement="End_Verified"><dc:Bounds x="1252" y="487" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_SF_BRT_1" bpmnElement="SF_BRT_1"><di:waypoint x="298" y="165" /><di:waypoint x="330" y="165" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BRT_Translation" bpmnElement="SF_BRT_Translation"><di:waypoint x="355" y="190" /><di:waypoint x="355" y="275" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BRT_2" bpmnElement="SF_BRT_2"><di:waypoint x="295" y="335" /><di:waypoint x="268" y="335" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BRT_Reconstruct" bpmnElement="SF_BRT_Reconstruct"><di:waypoint x="380" y="165" /><di:waypoint x="500" y="165" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BRT_None" bpmnElement="SF_BRT_None"><di:waypoint x="355" y="140" /><di:waypoint x="355" y="95" /><di:waypoint x="700" y="95" /><di:waypoint x="700" y="105" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BRT_No" bpmnElement="SF_BRT_No"><di:waypoint x="550" y="165" /><di:waypoint x="640" y="165" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BRT_3" bpmnElement="SF_BRT_3"><di:waypoint x="760" y="165" /><di:waypoint x="1252" y="165" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BRT_Yes" bpmnElement="SF_BRT_Yes"><di:waypoint x="525" y="190" /><di:waypoint x="525" y="335" /><di:waypoint x="640" y="335" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BRT_4" bpmnElement="SF_BRT_4"><di:waypoint x="760" y="335" /><di:waypoint x="880" y="335" /><di:waypoint x="880" y="445" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BRT_5" bpmnElement="SF_BRT_5"><di:waypoint x="940" y="505" /><di:waypoint x="1000" y="505" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_SF_BRT_6" bpmnElement="SF_BRT_6"><di:waypoint x="1120" y="505" /><di:waypoint x="1252" y="505" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
