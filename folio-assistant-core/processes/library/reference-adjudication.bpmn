@@ -1,0 +1,384 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  folio-assistant — reference review and adjudication.
+
+  Source of truth: this file. Its SVG and checklist are generated (bun run cat
+  render:bpmn, bun run cat bpmn:checklist); never hand-edit them.
+
+  A SPECIALISATION of cat-harness processes/process/adjudication.bpmn, as
+  criterion-adjudication.bpmn and translation-review-adjudication.bpmn are:
+  the shared judgement is called, with this question's answers
+  (code list adjudication-reference-support), and what follows from each
+  answer is drawn here. The record travels as a structured submission of
+  kind bib-review (structured-submission.bpmn).
+  Skill: bib-review. Bound to the `references` content kind in
+  schemas/review-binding.ts.
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:bootstrap.processes="https://litlfred.github.io/bootstrap/v0/processes/ns/"
+                  xmlns:cat-harness.processes="https://litlfred.github.io/cat-harness/v0/processes/ns/"
+                  id="Definitions_ReferenceAdjudication"
+                  targetNamespace="https://litlfred.github.io/folio-assistant/workflows"
+                  exporter="folio-assistant" exporterVersion="1">
+  <bpmn:import namespace="https://litlfred.github.io/bootstrap/v0/processes/ns/" location="https://litlfred.github.io/bootstrap/v0/processes/ns.jsonld" importType="http://www.w3.org/ns/json-ld"/>
+  <bpmn:resource id="feedback-provider" name="Reviewer (person or agent)"/>
+  <bpmn:resource id="submission-recorder" name="Recording workflow"/>
+  <bpmn:resource id="adjudicator" name="Adjudicator"/>
+
+  <bpmn:collaboration id="Collaboration_ReferenceAdjudication">
+    <bpmn:participant id="Participant_ReferenceAdjudication" name="Reference review — one reference, as one block uses it" processRef="Process_ReferenceAdjudication" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_ReferenceAdjudication" name="Reference review and adjudication" isExecutable="true">
+    <bpmn:documentation>A block cites a source, and someone (a person, an agent, or an agent and then a person) says whether the source says what the block cites it for, where it says it, or that the block is missing a source. The review is captured on the document page (the block&#x27;s ⋮ → 📚 References), with the passage selected in the PDF as its provenance snapshot, and filed as a structured submission of kind bib-review. It is recorded in the document&#x27;s bib-review.json: an owner, member or collaborator&#x27;s review as adjudicated, anyone else&#x27;s as a proposal. A review is a review, not an adjudication: the shared adjudication process is entered only when a person and an agent last said different things about the same reference on the same block, which is computable from the log. Its answer then leads, with both reviews kept beneath it.</bpmn:documentation>
+    <bpmn:extensionElements><cat-harness.processes:policy enforcement="advisory"/></bpmn:extensionElements>
+    <bpmn:laneSet id="Process_ReferenceAdjudication_LaneSet">
+      <bpmn:lane id="Lane_Reviewer" name="Reviewer (person or agent)" partitionElementRef="feedback-provider">
+        <bpmn:documentation>Whoever checks a reference against its source: a reader, an SME, the bib-qa agent. They state what they read: the page and passage, selected in the source, is part of the record.</bpmn:documentation>
+        <bpmn:flowNodeRef>Start_Cited</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Provenance</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Call_Submit</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Recorder" name="Recording workflow" partitionElementRef="submission-recorder">
+        <bpmn:documentation>The bib-review workflow. It writes the log and, for an adjudicated new work, its reference node; it never judges.</bpmn:documentation>
+        <bpmn:flowNodeRef>Task_Record</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Disagree</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Adjudicator" name="Adjudicator" partitionElementRef="adjudicator">
+        <bpmn:documentation>An owner, member or collaborator, or an agent acting for one: settles a disagreement, and makes the change the answer asks for.</bpmn:documentation>
+        <bpmn:flowNodeRef>Call_Adjudicate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Ruling</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_RecordRuling</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Act</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ChangeContent</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Acquire</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Reviewed</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_Cited" name="A block&#x27;s reference needs review">
+      <bpmn:documentation>The block&#x27;s ⋮ carries a 📚 badge: it cites sources, and the badge&#x27;s colour says how far they are adjudicated. Or a reviewer finds the block is missing one.</bpmn:documentation>
+      <bpmn:outgoing>RA01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="Task_Provenance" name="Find the passage in the source">
+      <bpmn:documentation>Open the source in the pane&#x27;s PDF viewer (a held copy or an open-access mirror) and select the passage the block relies on; it becomes the provenance snapshot: page, verbatim passage, and its highlighted region. A recorded snapshot is shown again with the viewer&#x27;s own search highlighting it. No copy to view: type the page and passage.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="bib-review"/><cat-harness.processes:fulfilment kinds="person agent" reason="reading a source is judgement"/></bpmn:extensionElements>
+      <bpmn:incoming>RA01</bpmn:incoming>
+      <bpmn:outgoing>RA02</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Task_Review" name="Say whether the source supports the block">
+      <bpmn:documentation>A verdict from adjudication-reference-support, feedback, or a reference the block is missing: one the folio or a layer it uses already holds (searched in the bibliography), or a new work as free text and Dublin Core.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="bib-review"/><cat-harness.processes:fulfilment kinds="person agent" reason="a verdict is a judgement; who made it is part of the record"/></bpmn:extensionElements>
+      <bpmn:incoming>RA02</bpmn:incoming>
+      <bpmn:outgoing>RA03</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:callActivity id="Call_Submit" name="Submit it (kind bib-review)" calledElement="Process_StructuredSubmission">
+      <bpmn:documentation>The shared submission: the record checked against the bib-review contract, carried by the transport Tool, read back with its filer.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="structured-submission"/></bpmn:extensionElements>
+      <bpmn:incoming>RA03</bpmn:incoming>
+      <bpmn:outgoing>RA04</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:serviceTask id="Task_Record" name="Record the review in the document&#x27;s log">
+      <bpmn:documentation>bib-review.json beside the document, appended once per issue (an edited issue replaces its entry), standing adjudicated or proposed from author_association. A new work adjudicated gets its folio-reference/v1 node, built from its Dublin Core and free text. Opened as a pull request a maintainer merges.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="bib-review"/><cat-harness.processes:policy relaxable="false"/></bpmn:extensionElements>
+      <bpmn:incoming>RA04</bpmn:incoming>
+      <bpmn:outgoing>RA05</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="GW_Disagree" name="Do a person and an agent disagree?">
+      <bpmn:documentation>Computable from the log (summarizeLog: disputed): the latest adjudicated verdicts of a person and of an agent on this reference for this block differ. One reviewer is a review, not a disagreement.</bpmn:documentation>
+      <bpmn:incoming>RA05</bpmn:incoming>
+      <bpmn:outgoing>RA06</bpmn:outgoing>
+      <bpmn:outgoing>RA07</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Call_Adjudicate" name="Adjudicate the reference" calledElement="Process_Adjudication">
+      <bpmn:documentation>The shared judgement, asked with this question&#x27;s answers.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="adjudication"/><cat-harness.processes:adjudication codes="supports partially-supports does-not-support wrong-reference cannot-verify" list="adjudication-reference-support"/><cat-harness.processes:fulfilment kinds="person agent" reason="the restriction adjudication.bpmn states on its judgement, restated where the answers are declared"/></bpmn:extensionElements>
+      <bpmn:incoming>RA06</bpmn:incoming>
+      <bpmn:outgoing>RA08</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="GW_Ruling" name="Which answer?">
+      <bpmn:documentation>One flow per declared code.</bpmn:documentation>
+      <bpmn:incoming>RA08</bpmn:incoming>
+      <bpmn:outgoing>RA_Supports</bpmn:outgoing>
+      <bpmn:outgoing>RA_Partial</bpmn:outgoing>
+      <bpmn:outgoing>RA_NotSupport</bpmn:outgoing>
+      <bpmn:outgoing>RA_Wrong</bpmn:outgoing>
+      <bpmn:outgoing>RA_CannotVerify</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="Task_RecordRuling" name="File the ruling as a review that leads">
+      <bpmn:documentation>Filed as another bib-review submission by the adjudicator, so it is recorded like every other review and leads by being the latest; both earlier reviews stay beneath it.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="bib-review"/><cat-harness.processes:policy relaxable="false"/></bpmn:extensionElements>
+      <bpmn:incoming>RA_Supports</bpmn:incoming>
+      <bpmn:incoming>RA_Partial</bpmn:incoming>
+      <bpmn:incoming>RA_NotSupport</bpmn:incoming>
+      <bpmn:incoming>RA_Wrong</bpmn:incoming>
+      <bpmn:incoming>RA_CannotVerify</bpmn:incoming>
+      <bpmn:outgoing>RA09</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="GW_Act" name="What does the review ask for?">
+      <bpmn:documentation>Read from the recorded verdict and action.</bpmn:documentation>
+      <bpmn:incoming>RA07</bpmn:incoming>
+      <bpmn:incoming>RA09</bpmn:incoming>
+      <bpmn:outgoing>RA10</bpmn:outgoing>
+      <bpmn:outgoing>RA11</bpmn:outgoing>
+      <bpmn:outgoing>RA12</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="Task_ChangeContent" name="Correct the block&#x27;s citation">
+      <bpmn:documentation>partially-supports, does-not-support, wrong-reference, or a missing reference: the block is changed like any content change (content-change-review), citing the right source with \cite{key}.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="content-author"/></bpmn:extensionElements>
+      <bpmn:incoming>RA10</bpmn:incoming>
+      <bpmn:outgoing>RA13</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Task_Acquire" name="Acquire the source, or ingest it">
+      <bpmn:documentation>cannot-verify, or a review that asked for the source to be ingested deeply: the bib-human-review acquisition ladder, then l1-document-ingestion once a copy is held.</bpmn:documentation>
+      <bpmn:extensionElements><bootstrap.processes:skill ref="bib-human-review"/></bpmn:extensionElements>
+      <bpmn:incoming>RA11</bpmn:incoming>
+      <bpmn:outgoing>RA14</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="End_Reviewed" name="Reviewed, and recorded">
+      <bpmn:incoming>RA12</bpmn:incoming>
+      <bpmn:incoming>RA13</bpmn:incoming>
+      <bpmn:incoming>RA14</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="RA01" sourceRef="Start_Cited" targetRef="Task_Provenance"/>
+    <bpmn:sequenceFlow id="RA02" sourceRef="Task_Provenance" targetRef="Task_Review"/>
+    <bpmn:sequenceFlow id="RA03" sourceRef="Task_Review" targetRef="Call_Submit"/>
+    <bpmn:sequenceFlow id="RA04" sourceRef="Call_Submit" targetRef="Task_Record"/>
+    <bpmn:sequenceFlow id="RA05" sourceRef="Task_Record" targetRef="GW_Disagree"/>
+    <bpmn:sequenceFlow id="RA06" name="yes" sourceRef="GW_Disagree" targetRef="Call_Adjudicate"/>
+    <bpmn:sequenceFlow id="RA07" name="no" sourceRef="GW_Disagree" targetRef="GW_Act"/>
+    <bpmn:sequenceFlow id="RA08" sourceRef="Call_Adjudicate" targetRef="GW_Ruling"/>
+    <bpmn:sequenceFlow id="RA_Supports" name="supports" sourceRef="GW_Ruling" targetRef="Task_RecordRuling">
+      <bpmn:extensionElements><cat-harness.processes:adjudication code="supports"/></bpmn:extensionElements>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="RA_Partial" name="partially supports" sourceRef="GW_Ruling" targetRef="Task_RecordRuling">
+      <bpmn:extensionElements><cat-harness.processes:adjudication code="partially-supports"/></bpmn:extensionElements>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="RA_NotSupport" name="does not support" sourceRef="GW_Ruling" targetRef="Task_RecordRuling">
+      <bpmn:extensionElements><cat-harness.processes:adjudication code="does-not-support"/></bpmn:extensionElements>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="RA_Wrong" name="wrong reference" sourceRef="GW_Ruling" targetRef="Task_RecordRuling">
+      <bpmn:extensionElements><cat-harness.processes:adjudication code="wrong-reference"/></bpmn:extensionElements>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="RA_CannotVerify" name="cannot verify" sourceRef="GW_Ruling" targetRef="Task_RecordRuling">
+      <bpmn:extensionElements><cat-harness.processes:adjudication code="cannot-verify"/></bpmn:extensionElements>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="RA09" sourceRef="Task_RecordRuling" targetRef="GW_Act"/>
+    <bpmn:sequenceFlow id="RA10" name="a citation to correct or add" sourceRef="GW_Act" targetRef="Task_ChangeContent"/>
+    <bpmn:sequenceFlow id="RA11" name="cannot verify, or ingest" sourceRef="GW_Act" targetRef="Task_Acquire"/>
+    <bpmn:sequenceFlow id="RA12" name="supports" sourceRef="GW_Act" targetRef="End_Reviewed"/>
+    <bpmn:sequenceFlow id="RA13" sourceRef="Task_ChangeContent" targetRef="End_Reviewed"/>
+    <bpmn:sequenceFlow id="RA14" sourceRef="Task_Acquire" targetRef="End_Reviewed"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_ReferenceAdjudication">
+    <bpmndi:BPMNPlane id="BPMNPlane_ReferenceAdjudication" bpmnElement="Collaboration_ReferenceAdjudication">
+      <bpmndi:BPMNShape id="Participant_ReferenceAdjudication_di" bpmnElement="Participant_ReferenceAdjudication" isHorizontal="true">
+        <dc:Bounds x="100" y="80" width="2505" height="630"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Reviewer_di" bpmnElement="Lane_Reviewer" isHorizontal="true">
+        <dc:Bounds x="130" y="80" width="2475" height="170"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Recorder_di" bpmnElement="Lane_Recorder" isHorizontal="true">
+        <dc:Bounds x="130" y="250" width="2475" height="170"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Adjudicator_di" bpmnElement="Lane_Adjudicator" isHorizontal="true">
+        <dc:Bounds x="130" y="420" width="2475" height="290"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_Cited_di" bpmnElement="Start_Cited">
+        <dc:Bounds x="272" y="147" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="232" y="188" width="116" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Provenance_di" bpmnElement="Task_Provenance">
+        <dc:Bounds x="405" y="125" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Review_di" bpmnElement="Task_Review">
+        <dc:Bounds x="580" y="125" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Call_Submit_di" bpmnElement="Call_Submit">
+        <dc:Bounds x="755" y="125" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Record_di" bpmnElement="Task_Record">
+        <dc:Bounds x="930" y="295" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GW_Disagree_di" bpmnElement="GW_Disagree" isMarkerVisible="true">
+        <dc:Bounds x="1140" y="310" width="50" height="50"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1100" y="365" width="130" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Call_Adjudicate_di" bpmnElement="Call_Adjudicate">
+        <dc:Bounds x="1280" y="525" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GW_Ruling_di" bpmnElement="GW_Ruling" isMarkerVisible="true">
+        <dc:Bounds x="1490" y="540" width="50" height="50"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1450" y="595" width="130" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_RecordRuling_di" bpmnElement="Task_RecordRuling">
+        <dc:Bounds x="1805" y="525" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GW_Act_di" bpmnElement="GW_Act" isMarkerVisible="true">
+        <dc:Bounds x="2015" y="540" width="50" height="50"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1975" y="595" width="130" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ChangeContent_di" bpmnElement="Task_ChangeContent">
+        <dc:Bounds x="2155" y="445" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Acquire_di" bpmnElement="Task_Acquire">
+        <dc:Bounds x="2155" y="605" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Reviewed_di" bpmnElement="End_Reviewed">
+        <dc:Bounds x="2372" y="547" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2332" y="588" width="116" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="RA01_di" bpmnElement="RA01">
+        <di:waypoint x="308" y="165"/>
+        <di:waypoint x="405" y="165"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="RA02_di" bpmnElement="RA02">
+        <di:waypoint x="525" y="165"/>
+        <di:waypoint x="580" y="165"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="RA03_di" bpmnElement="RA03">
+        <di:waypoint x="700" y="165"/>
+        <di:waypoint x="755" y="165"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="RA04_di" bpmnElement="RA04">
+        <di:waypoint x="875" y="165"/>
+        <di:waypoint x="902.5" y="165"/>
+        <di:waypoint x="902.5" y="335"/>
+        <di:waypoint x="930" y="335"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="RA05_di" bpmnElement="RA05">
+        <di:waypoint x="1050" y="335"/>
+        <di:waypoint x="1140" y="335"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="RA06_di" bpmnElement="RA06">
+        <di:waypoint x="1190" y="335"/>
+        <di:waypoint x="1235" y="335"/>
+        <di:waypoint x="1235" y="565"/>
+        <di:waypoint x="1280" y="565"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1243" y="547" width="30" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="RA07_di" bpmnElement="RA07">
+        <di:waypoint x="1190" y="335"/>
+        <di:waypoint x="2040" y="335"/>
+        <di:waypoint x="2040" y="540"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1250" y="317" width="30" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="RA08_di" bpmnElement="RA08">
+        <di:waypoint x="1400" y="565"/>
+        <di:waypoint x="1490" y="565"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="RA_Supports_di" bpmnElement="RA_Supports">
+        <di:waypoint x="1540" y="565"/>
+        <di:waypoint x="1565" y="565"/>
+        <di:waypoint x="1565" y="455"/>
+        <di:waypoint x="1780" y="455"/>
+        <di:waypoint x="1780" y="565"/>
+        <di:waypoint x="1805" y="565"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1573" y="437" width="56" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="RA_Partial_di" bpmnElement="RA_Partial">
+        <di:waypoint x="1540" y="565"/>
+        <di:waypoint x="1565" y="565"/>
+        <di:waypoint x="1565" y="510"/>
+        <di:waypoint x="1780" y="510"/>
+        <di:waypoint x="1780" y="565"/>
+        <di:waypoint x="1805" y="565"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1573" y="492" width="126" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="RA_NotSupport_di" bpmnElement="RA_NotSupport">
+        <di:waypoint x="1540" y="565"/>
+        <di:waypoint x="1565" y="565"/>
+        <di:waypoint x="1565" y="565"/>
+        <di:waypoint x="1780" y="565"/>
+        <di:waypoint x="1780" y="565"/>
+        <di:waypoint x="1805" y="565"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1573" y="547" width="112" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="RA_Wrong_di" bpmnElement="RA_Wrong">
+        <di:waypoint x="1540" y="565"/>
+        <di:waypoint x="1565" y="565"/>
+        <di:waypoint x="1565" y="620"/>
+        <di:waypoint x="1780" y="620"/>
+        <di:waypoint x="1780" y="565"/>
+        <di:waypoint x="1805" y="565"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1573" y="602" width="105" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="RA_CannotVerify_di" bpmnElement="RA_CannotVerify">
+        <di:waypoint x="1540" y="565"/>
+        <di:waypoint x="1565" y="565"/>
+        <di:waypoint x="1565" y="675"/>
+        <di:waypoint x="1780" y="675"/>
+        <di:waypoint x="1780" y="565"/>
+        <di:waypoint x="1805" y="565"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1573" y="657" width="91" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="RA09_di" bpmnElement="RA09">
+        <di:waypoint x="1925" y="565"/>
+        <di:waypoint x="2015" y="565"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="RA10_di" bpmnElement="RA10">
+        <di:waypoint x="2065" y="565"/>
+        <di:waypoint x="2110" y="565"/>
+        <di:waypoint x="2110" y="485"/>
+        <di:waypoint x="2155" y="485"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2118" y="467" width="196" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="RA11_di" bpmnElement="RA11">
+        <di:waypoint x="2065" y="565"/>
+        <di:waypoint x="2110" y="565"/>
+        <di:waypoint x="2110" y="645"/>
+        <di:waypoint x="2155" y="645"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2118" y="627" width="168" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="RA12_di" bpmnElement="RA12">
+        <di:waypoint x="2065" y="565"/>
+        <di:waypoint x="2372" y="565"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2073" y="547" width="56" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="RA13_di" bpmnElement="RA13">
+        <di:waypoint x="2275" y="485"/>
+        <di:waypoint x="2323.5" y="485"/>
+        <di:waypoint x="2323.5" y="565"/>
+        <di:waypoint x="2372" y="565"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="RA14_di" bpmnElement="RA14">
+        <di:waypoint x="2275" y="645"/>
+        <di:waypoint x="2323.5" y="645"/>
+        <di:waypoint x="2323.5" y="565"/>
+        <di:waypoint x="2372" y="565"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

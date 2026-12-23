@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:bootstrap.processes="https://litlfred.github.io/bootstrap/v0/processes/ns/"
+                  xmlns:cat-harness.processes="https://litlfred.github.io/cat-harness/v0/processes/ns/"
+                  id="Definitions_Process_VisualSketch" targetNamespace="https://litlfred.github.io/folio-assistant/workflows"
+                  exporter="folio-assistant" exporterVersion="1">
+  <bpmn:import namespace="https://litlfred.github.io/bootstrap/v0/processes/ns/" location="https://litlfred.github.io/bootstrap/v0/processes/ns.jsonld" importType="http://www.w3.org/ns/json-ld"/>
+  <bpmn:resource id="authoring-agent" name="Authoring agent"/>
+  <bpmn:collaboration id="Collaboration_Process_VisualSketch">
+    <bpmn:participant id="Participant_Process_VisualSketch" name="Sketch a visual" processRef="Process_VisualSketch"/>
+  </bpmn:collaboration>
+  <bpmn:process id="Process_VisualSketch" name="Sketch a visual" isExecutable="false">
+    <bpmn:documentation>The sketch subprocess of Process_VisualDevelopment: a non-mathematical illustration (a concept picture, a pictogram diagram, a schematic overview, a journey sketch). It fills the meta-process's generate-and-check slot and nothing else: need, spec, panel review, caption and the author's choice stay in the caller. The drawing is data, not pixels: an `as-drawn-figure/v1` file or a small generator whose labels are glossary IRIs, drawn by Tool `as-drawn-svg` or the generator (figure-rebuild, the as-drawn route). Operating skills: visual-development (section Sketch) and figure-rebuild.</bpmn:documentation>
+    <bpmn:extensionElements>
+      <cat-harness.processes:policy enforcement="advisory"/>
+    </bpmn:extensionElements>
+    <bpmn:laneSet id="LaneSet_Process_VisualSketch">
+      <bpmn:lane id="Lane_Designer" name="Visual designer (agent)" partitionElementRef="authoring-agent">
+        <bpmn:documentation>Every step here is the designer's: the caller's panel reviews what this lane produces, so the designer never judges its own candidates.</bpmn:documentation>
+        <bpmn:flowNodeRef>Start_SketchSpec</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_SketchData</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_SketchGenerate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_SketchCheck</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_SketchOk</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_SketchReady</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_SketchSpec" name="Spec written, kind sketch">
+      <bpmn:documentation>Entered from Which kind? with `need` and `spec` in hand.</bpmn:documentation>
+      <bpmn:outgoing>S01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="Task_SketchData" name="Write the drawing data">
+      <bpmn:documentation>Every element the spec's `mustShow` names becomes a datum: its position, its label as a glossary IRI, its pictogram. Pictograms and logos are traced from a cited original (crop, upscale, smooth, threshold, potrace), never drawn freehand.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+        <bootstrap.processes:skill ref="figure-rebuild"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>S01</bpmn:incoming>
+      <bpmn:incoming>S05</bpmn:incoming>
+      <bpmn:outgoing>S02</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:serviceTask id="Task_SketchGenerate" name="Generate two or more candidates">
+      <bpmn:documentation>At least two candidates that differ in a way the need makes relevant (layout, level of detail, metaphor), each an SVG generated from the data with a `--check` mode. House style: one accent colour, greys for the rest, the folio's type.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+        <bootstrap.processes:skill ref="figure-rebuild"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>S02</bpmn:incoming>
+      <bpmn:outgoing>S03</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_SketchCheck" name="Check against the spec">
+      <bpmn:documentation>Every `mustShow` element is present and labelled; no element the spec does not name; every pictogram has a recorded source; no label is typed text where a glossary IRI exists.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>S03</bpmn:incoming>
+      <bpmn:outgoing>S04</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="GW_SketchOk" name="Sketch checks pass?">
+      <bpmn:documentation>`no` returns to Task_SketchData: a missing element is a data fault before it is a drawing fault. `yes` returns the candidates to the caller.</bpmn:documentation>
+      <bpmn:incoming>S04</bpmn:incoming>
+      <bpmn:outgoing>S05</bpmn:outgoing>
+      <bpmn:outgoing>S06</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="End_SketchReady" name="Candidates ready">
+      <bpmn:documentation>The caller runs the generic checks and the panel.</bpmn:documentation>
+      <bpmn:incoming>S06</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="S01" sourceRef="Start_SketchSpec" targetRef="Task_SketchData"/>
+    <bpmn:sequenceFlow id="S02" sourceRef="Task_SketchData" targetRef="Task_SketchGenerate"/>
+    <bpmn:sequenceFlow id="S03" sourceRef="Task_SketchGenerate" targetRef="Task_SketchCheck"/>
+    <bpmn:sequenceFlow id="S04" sourceRef="Task_SketchCheck" targetRef="GW_SketchOk"/>
+    <bpmn:sequenceFlow id="S05" sourceRef="GW_SketchOk" targetRef="Task_SketchData" name="no"/>
+    <bpmn:sequenceFlow id="S06" sourceRef="GW_SketchOk" targetRef="End_SketchReady" name="yes"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Process_VisualSketch">
+    <bpmndi:BPMNPlane id="Plane_Process_VisualSketch" bpmnElement="Collaboration_Process_VisualSketch">
+      <bpmndi:BPMNShape id="Shape_Participant_Process_VisualSketch" bpmnElement="Participant_Process_VisualSketch" isHorizontal="true">
+        <dc:Bounds x="60" y="60" width="1130" height="220"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Designer" bpmnElement="Lane_Designer" isHorizontal="true">
+        <dc:Bounds x="90" y="60" width="1100" height="220"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Start_SketchSpec" bpmnElement="Start_SketchSpec">
+        <dc:Bounds x="232" y="152" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_SketchData" bpmnElement="Task_SketchData">
+        <dc:Bounds x="340" y="130" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_SketchGenerate" bpmnElement="Task_SketchGenerate">
+        <dc:Bounds x="490" y="130" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_SketchCheck" bpmnElement="Task_SketchCheck">
+        <dc:Bounds x="640" y="130" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_SketchOk" bpmnElement="GW_SketchOk" isMarkerVisible="true">
+        <dc:Bounds x="825" y="145" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_SketchReady" bpmnElement="End_SketchReady">
+        <dc:Bounds x="982" y="152" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_S01" bpmnElement="S01">
+        <di:waypoint x="268" y="170"/>
+        <di:waypoint x="340" y="170"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_S02" bpmnElement="S02">
+        <di:waypoint x="460" y="170"/>
+        <di:waypoint x="490" y="170"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_S03" bpmnElement="S03">
+        <di:waypoint x="610" y="170"/>
+        <di:waypoint x="640" y="170"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_S04" bpmnElement="S04">
+        <di:waypoint x="760" y="170"/>
+        <di:waypoint x="825" y="170"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_S05" bpmnElement="S05">
+        <di:waypoint x="850" y="195"/>
+        <di:waypoint x="850" y="260"/>
+        <di:waypoint x="400" y="260"/>
+        <di:waypoint x="400" y="210"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_S06" bpmnElement="S06">
+        <di:waypoint x="875" y="170"/>
+        <di:waypoint x="982" y="170"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
