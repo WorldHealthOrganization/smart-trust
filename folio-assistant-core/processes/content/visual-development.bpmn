@@ -1,0 +1,566 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:bootstrap.processes="https://litlfred.github.io/bootstrap/v0/processes/ns/"
+                  xmlns:cat-harness.processes="https://litlfred.github.io/cat-harness/v0/processes/ns/"
+                  id="Definitions_Process_VisualDevelopment" targetNamespace="https://litlfred.github.io/folio-assistant/workflows"
+                  exporter="folio-assistant" exporterVersion="1">
+  <bpmn:import namespace="https://litlfred.github.io/bootstrap/v0/processes/ns/" location="https://litlfred.github.io/bootstrap/v0/processes/ns.jsonld" importType="http://www.w3.org/ns/json-ld"/>
+  <bpmn:resource id="author" name="Author"/>
+  <bpmn:resource id="authoring-agent" name="Authoring agent"/>
+  <bpmn:resource id="reviewer" name="Reviewer"/>
+  <bpmn:collaboration id="Collaboration_Process_VisualDevelopment">
+    <bpmn:participant id="Participant_Process_VisualDevelopment" name="Visual development" processRef="Process_VisualDevelopment"/>
+  </bpmn:collaboration>
+  <bpmn:process id="Process_VisualDevelopment" name="Visual development" isExecutable="false">
+    <bpmn:documentation>How every visual in a folio is made: a mathematical figure, a sketch, a business diagram or a BPMN process. One meta-process, from the business need to a recorded figure node, with the kind-specific work in three called subprocesses: Process_VisualComputed, Process_VisualSketch and Process_VisualBusinessDiagram, all in this layer; a content type refines a slot through its skills, not by redrawing it (a math paper's computed figures follow folio-assistant-sci's mathematical-illustration). Generalises WireGen (cat-harness wireframe-design-review.bpmn) from wireframes to every visual: a stated need, at least two candidates, mechanical checks, a blind review per criterion, adjudication where reviewers disagree, and a recorded choice. Four fields stay apart on the figure node: `need` (why the visual exists), `spec` (what it must show), `computation` (how it is made) and `caption` (what the reader is told), with the review record in the `.qa.json` sidecar. Every finding goes back to the stage that owns the fault (decision visual-finding-route.dmn), so a spec fault is never patched in the drawing. Called from Author blocks in authoring-a-document.bpmn and authoring-a-paper.bpmn. Operating skill: visual-development.</bpmn:documentation>
+    <bpmn:extensionElements>
+      <cat-harness.processes:policy enforcement="advisory"/>
+    </bpmn:extensionElements>
+    <bpmn:laneSet id="LaneSet_Process_VisualDevelopment">
+      <bpmn:lane id="Lane_Author" name="Author (person)" partitionElementRef="author">
+        <bpmn:documentation>Acts three times: accepts the need, decides when the panel has stalled, and chooses the candidate that goes into the folio. Nothing is inserted without that choice.</bpmn:documentation>
+        <bpmn:flowNodeRef>Start_VisualNeeded</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_AcceptNeed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_NeedOk</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_NoVisual</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Choose</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Approved</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Designer" name="Visual designer (agent)" partitionElementRef="authoring-agent">
+        <bpmn:documentation>Drafts the need, writes the spec, runs the kind's subprocess, runs the generic checks, writes the caption and records the node. Never reviews its own candidates.</bpmn:documentation>
+        <bpmn:flowNodeRef>Task_DraftNeed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Spec</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_SpecOk</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Kind</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Call_VisualComputed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Call_VisualSketch</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Call_VisualBusiness</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Drawn</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_GenericChecks</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Checks</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Caption</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Record</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Recorded</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Panel" name="Review panel (agents)" partitionElementRef="reviewer">
+        <bpmn:documentation>Three or more reviewer agents, one perspective each, blind to each other's entries and to the designer's reasoning. Five for a figure on a paper's main line or in a published guideline. A cold reader, who sees only the picture and the caption, always sits on the panel.</bpmn:documentation>
+        <bpmn:flowNodeRef>Task_Panel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Agree</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Call_Adjudicate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Route</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ColdRead</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_CaptionOk</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_VisualNeeded" name="A block needs a visual">
+      <bpmn:documentation>Raised from Author blocks, from a review finding that prose alone misleads, or from a placement survey (mathematical-illustration, section 1).</bpmn:documentation>
+      <bpmn:outgoing>V01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="Task_DraftNeed" name="Draft the need">
+      <bpmn:documentation>Write `need`: the audience, what they must understand or decide, the one point the visual makes, the block it sits beside, the media (print, web, slide) and the kind. A visual whose point cannot be stated in one sentence is not drafted.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>V01</bpmn:incoming>
+      <bpmn:incoming>V05</bpmn:incoming>
+      <bpmn:incoming>V24</bpmn:incoming>
+      <bpmn:incoming>V34</bpmn:incoming>
+      <bpmn:outgoing>V02</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:userTask id="Task_AcceptNeed" name="Accept the need">
+      <bpmn:documentation>The author reads `need` and accepts it, asks for a revision, or decides no visual is needed.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>V02</bpmn:incoming>
+      <bpmn:outgoing>V03</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="GW_NeedOk" name="Need accepted?">
+      <bpmn:documentation>`accepted` goes on to the spec. `revise` returns to Task_DraftNeed with the author's note. `no visual` ends here.</bpmn:documentation>
+      <bpmn:incoming>V03</bpmn:incoming>
+      <bpmn:outgoing>V04</bpmn:outgoing>
+      <bpmn:outgoing>V05</bpmn:outgoing>
+      <bpmn:outgoing>V06</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="End_NoVisual" name="No visual">
+      <bpmn:documentation>The author decided the block is better without a visual. Nothing is written.</bpmn:documentation>
+      <bpmn:incoming>V04</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:task id="Task_Spec" name="Write the spec">
+      <bpmn:documentation>Write `spec`: sources (corpus blocks, Lean declarations, model files), parameters, `mustShow` (checkable assertions about the picture), `invariants` (computed facts with the script that computes them) and `claims` (each claim the caption will make, with status proved, cited or conditional). No empirical value enters a mathematical figure as if derived.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>V06</bpmn:incoming>
+      <bpmn:incoming>V08</bpmn:incoming>
+      <bpmn:incoming>V25</bpmn:incoming>
+      <bpmn:outgoing>V07</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="GW_SpecOk" name="Spec serves the need?">
+      <bpmn:documentation>Mechanical: every `mustShow` traces to the need's point or audience, the need has at least one `mustShow`, and every source resolves. `no` returns to Task_Spec.</bpmn:documentation>
+      <bpmn:incoming>V07</bpmn:incoming>
+      <bpmn:outgoing>V08</bpmn:outgoing>
+      <bpmn:outgoing>V09</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="GW_Kind" name="Which kind?">
+      <bpmn:documentation>Answered by visual-kind.dmn from `need.kind`. Re-entered by every loop that returns to drawing, so a redraw runs the same subprocess.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <cat-harness.processes:decision ref="decisions/visual-kind.dmn#Decision_VisualKind"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>V09</bpmn:incoming>
+      <bpmn:incoming>V18</bpmn:incoming>
+      <bpmn:incoming>V26</bpmn:incoming>
+      <bpmn:incoming>V35</bpmn:incoming>
+      <bpmn:outgoing>V10</bpmn:outgoing>
+      <bpmn:outgoing>V11</bpmn:outgoing>
+      <bpmn:outgoing>V12</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Call_VisualComputed" name="Math or data visual" calledElement="Process_VisualComputed">
+      <bpmn:documentation>Process_VisualComputed: every mark computed from a definition or a dataset. Derive the closed forms or bind the data, generate with a witness, assert the identities and `spec.invariants`, render and inspect. In a paper folio the method is mathematical-illustration (exact arithmetic, illustrative values labelled, Tufte-based design rules). Ends with two or more candidates.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>V10</bpmn:incoming>
+      <bpmn:outgoing>V13</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Call_VisualSketch" name="Sketch" calledElement="Process_VisualSketch">
+      <bpmn:documentation>Process_VisualSketch: a non-mathematical illustration drawn from a data file whose labels are glossary IRIs. Ends with two or more candidates.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="figure-rebuild"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>V11</bpmn:incoming>
+      <bpmn:outgoing>V14</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Call_VisualBusiness" name="Business diagram" calledElement="Process_VisualBusinessDiagram">
+      <bpmn:documentation>Process_VisualBusinessDiagram: model first (BPMN, DMN, ArchiMate, FSH logical model), validate the model, then render layouts from it. Ends with two or more candidates.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="figure-rebuild"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>V12</bpmn:incoming>
+      <bpmn:outgoing>V15</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="GW_Drawn" name="Candidates drawn">
+      <bpmn:documentation>Merge: whichever subprocess ran, its candidates continue to the same generic checks.</bpmn:documentation>
+      <bpmn:incoming>V13</bpmn:incoming>
+      <bpmn:incoming>V14</bpmn:incoming>
+      <bpmn:incoming>V15</bpmn:incoming>
+      <bpmn:outgoing>V16</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_GenericChecks" name="Run generic checks">
+      <bpmn:documentation>Checks every kind shares, on each candidate rendered at print width: valid SVG (and PDF where the folio prints), text no smaller than a footnote, contrast, every distinction survives greyscale, no label overlaps a mark, alt text present, one accent colour.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+        <bootstrap.processes:skill ref="rendered-verification"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>V16</bpmn:incoming>
+      <bpmn:outgoing>V17</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="GW_Checks" name="Checks pass?">
+      <bpmn:documentation>`fail` returns to Which kind? and the same subprocess redraws. `pass` goes to the panel.</bpmn:documentation>
+      <bpmn:incoming>V17</bpmn:incoming>
+      <bpmn:outgoing>V18</bpmn:outgoing>
+      <bpmn:outgoing>V19</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="Task_Panel" name="Blind panel review">
+      <bpmn:documentation>Each reviewer sees `need`, `spec` and the renders, not the other entries. One QA entry per criterion of its perspective: pass, fail with a located finding and its target (draft, spec or need), or not applicable with a reason. Every panel also writes `figure-spec-conformance` for each candidate that has a `spec`: one or more agents read the render against `spec.mustShow`, parameters, invariants and claims, and its verdict is pass or warn, never fail. A person may write that entry too, and a human entry leads. The perspectives are the kind's (visual-development, section Panels). From the second round, each candidate carries a before/after picture. Where cat-harness&#x27;s opt-in `sdlc` group is switched on, its `visual-diff` skill gives the before and after pictures of a changed figure.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>V19</bpmn:incoming>
+      <bpmn:outgoing>V20</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="GW_Agree" name="Entries agree?">
+      <bpmn:documentation>`no` when two entries, agent or human, give opposite verdicts on the same criterion. `yes` goes straight to routing.</bpmn:documentation>
+      <bpmn:incoming>V20</bpmn:incoming>
+      <bpmn:outgoing>V21</bpmn:outgoing>
+      <bpmn:outgoing>V22</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Call_Adjudicate" name="Adjudicate the disagreement" calledElement="Process_CriterionAdjudication">
+      <bpmn:documentation>The general criterion adjudication (criterion-adjudication.bpmn), the same one voice review uses, by agents or a person. Permitted answers: `stands` (the finding is right and is routed), `scope` (the criterion should not apply to this figure, fixed on the criterion), and `dispensation` (it applies and this figure is a stated exception, on a human entry). Recorded on the QA entry with its reason, not branched here.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="adjudication"/>
+        <cat-harness.processes:adjudication accepts="stands scope dispensation"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>V21</bpmn:incoming>
+      <bpmn:outgoing>V23</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="GW_Route" name="Where is the fault?">
+      <bpmn:documentation>Answered by visual-finding-route.dmn from the standing findings and the round count. The furthest-back target wins: `need fault` to Task_DraftNeed, `spec fault` to Task_Spec, `drawing fault` to Which kind?. `stalled` (a third round without agreement, or the same finding twice) goes to the author. `pass` goes to the caption.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <cat-harness.processes:decision ref="decisions/visual-finding-route.dmn#Decision_VisualFindingRoute"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>V22</bpmn:incoming>
+      <bpmn:incoming>V23</bpmn:incoming>
+      <bpmn:outgoing>V24</bpmn:outgoing>
+      <bpmn:outgoing>V25</bpmn:outgoing>
+      <bpmn:outgoing>V26</bpmn:outgoing>
+      <bpmn:outgoing>V27</bpmn:outgoing>
+      <bpmn:outgoing>V28</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="Task_Caption" name="Write title and caption">
+      <bpmn:documentation>Written last, from `spec`, for the reader: the point first, then what is drawn, the coordinates or model, the parameter values and that they are illustrative, what the grey references are. Every claim in it has a `spec.claims` entry. The caption is checked against `need.point`, never copied from it.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>V28</bpmn:incoming>
+      <bpmn:incoming>V31</bpmn:incoming>
+      <bpmn:outgoing>V29</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Task_ColdRead" name="Cold read">
+      <bpmn:documentation>A reviewer that has seen nothing else gets the picture and the caption, and states the point in one sentence.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>V29</bpmn:incoming>
+      <bpmn:outgoing>V30</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="GW_CaptionOk" name="Point read back?">
+      <bpmn:documentation>`yes` when the cold reader's sentence matches `need.point` and no caption claim lacks a `spec.claims` entry. `no` returns to Task_Caption.</bpmn:documentation>
+      <bpmn:incoming>V30</bpmn:incoming>
+      <bpmn:outgoing>V31</bpmn:outgoing>
+      <bpmn:outgoing>V32</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_Choose" name="Choose and approve">
+      <bpmn:documentation>The author sees the candidates side by side, with captions and the QA summary (any `figure-spec-conformance` warning shown beside its candidate, as a warning that does not block), and picks one, or sends it back. Also where a stalled panel lands: the author settles it with lettered options. Where cat-harness&#x27;s opt-in `sdlc` group is switched on, its `before-after-preview` skill puts the candidates where the review reads them.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>V27</bpmn:incoming>
+      <bpmn:incoming>V32</bpmn:incoming>
+      <bpmn:outgoing>V33</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="GW_Approved" name="Approved?">
+      <bpmn:documentation>`approved` records the figure. `revise drawing` returns to Which kind?. `revise need` returns to Task_DraftNeed.</bpmn:documentation>
+      <bpmn:incoming>V33</bpmn:incoming>
+      <bpmn:outgoing>V34</bpmn:outgoing>
+      <bpmn:outgoing>V35</bpmn:outgoing>
+      <bpmn:outgoing>V36</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_Record" name="Record the figure node">
+      <bpmn:documentation>Write the figure block with `need`, `spec`, `computation` (generator and witness), `title` and `caption` as separate fields, the QA sidecar, and the generated files. Insert it beside the block in `need.placement`.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <bootstrap.processes:skill ref="visual-development"/>
+        <bootstrap.processes:skill ref="content-author"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>V36</bpmn:incoming>
+      <bpmn:outgoing>V37</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Recorded" name="Visual recorded">
+      <bpmn:documentation>The caller's Author blocks continues; the figure goes through the folio's own validate, render and review like any other block.</bpmn:documentation>
+      <bpmn:incoming>V37</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="V01" sourceRef="Start_VisualNeeded" targetRef="Task_DraftNeed"/>
+    <bpmn:sequenceFlow id="V02" sourceRef="Task_DraftNeed" targetRef="Task_AcceptNeed"/>
+    <bpmn:sequenceFlow id="V03" sourceRef="Task_AcceptNeed" targetRef="GW_NeedOk"/>
+    <bpmn:sequenceFlow id="V04" sourceRef="GW_NeedOk" targetRef="End_NoVisual" name="no visual"/>
+    <bpmn:sequenceFlow id="V05" sourceRef="GW_NeedOk" targetRef="Task_DraftNeed" name="revise"/>
+    <bpmn:sequenceFlow id="V06" sourceRef="GW_NeedOk" targetRef="Task_Spec" name="accepted"/>
+    <bpmn:sequenceFlow id="V07" sourceRef="Task_Spec" targetRef="GW_SpecOk"/>
+    <bpmn:sequenceFlow id="V08" sourceRef="GW_SpecOk" targetRef="Task_Spec" name="no"/>
+    <bpmn:sequenceFlow id="V09" sourceRef="GW_SpecOk" targetRef="GW_Kind" name="yes"/>
+    <bpmn:sequenceFlow id="V10" sourceRef="GW_Kind" targetRef="Call_VisualComputed" name="math"/>
+    <bpmn:sequenceFlow id="V11" sourceRef="GW_Kind" targetRef="Call_VisualSketch" name="sketch"/>
+    <bpmn:sequenceFlow id="V12" sourceRef="GW_Kind" targetRef="Call_VisualBusiness" name="business diagram"/>
+    <bpmn:sequenceFlow id="V13" sourceRef="Call_VisualComputed" targetRef="GW_Drawn"/>
+    <bpmn:sequenceFlow id="V14" sourceRef="Call_VisualSketch" targetRef="GW_Drawn"/>
+    <bpmn:sequenceFlow id="V15" sourceRef="Call_VisualBusiness" targetRef="GW_Drawn"/>
+    <bpmn:sequenceFlow id="V16" sourceRef="GW_Drawn" targetRef="Task_GenericChecks"/>
+    <bpmn:sequenceFlow id="V17" sourceRef="Task_GenericChecks" targetRef="GW_Checks"/>
+    <bpmn:sequenceFlow id="V18" sourceRef="GW_Checks" targetRef="GW_Kind" name="fail"/>
+    <bpmn:sequenceFlow id="V19" sourceRef="GW_Checks" targetRef="Task_Panel" name="pass"/>
+    <bpmn:sequenceFlow id="V20" sourceRef="Task_Panel" targetRef="GW_Agree"/>
+    <bpmn:sequenceFlow id="V21" sourceRef="GW_Agree" targetRef="Call_Adjudicate" name="no"/>
+    <bpmn:sequenceFlow id="V22" sourceRef="GW_Agree" targetRef="GW_Route" name="yes"/>
+    <bpmn:sequenceFlow id="V23" sourceRef="Call_Adjudicate" targetRef="GW_Route"/>
+    <bpmn:sequenceFlow id="V24" sourceRef="GW_Route" targetRef="Task_DraftNeed" name="need fault"/>
+    <bpmn:sequenceFlow id="V25" sourceRef="GW_Route" targetRef="Task_Spec" name="spec fault"/>
+    <bpmn:sequenceFlow id="V26" sourceRef="GW_Route" targetRef="GW_Kind" name="drawing fault"/>
+    <bpmn:sequenceFlow id="V27" sourceRef="GW_Route" targetRef="Task_Choose" name="stalled"/>
+    <bpmn:sequenceFlow id="V28" sourceRef="GW_Route" targetRef="Task_Caption" name="pass"/>
+    <bpmn:sequenceFlow id="V29" sourceRef="Task_Caption" targetRef="Task_ColdRead"/>
+    <bpmn:sequenceFlow id="V30" sourceRef="Task_ColdRead" targetRef="GW_CaptionOk"/>
+    <bpmn:sequenceFlow id="V31" sourceRef="GW_CaptionOk" targetRef="Task_Caption" name="no"/>
+    <bpmn:sequenceFlow id="V32" sourceRef="GW_CaptionOk" targetRef="Task_Choose" name="yes"/>
+    <bpmn:sequenceFlow id="V33" sourceRef="Task_Choose" targetRef="GW_Approved"/>
+    <bpmn:sequenceFlow id="V34" sourceRef="GW_Approved" targetRef="Task_DraftNeed" name="revise need"/>
+    <bpmn:sequenceFlow id="V35" sourceRef="GW_Approved" targetRef="GW_Kind" name="revise drawing"/>
+    <bpmn:sequenceFlow id="V36" sourceRef="GW_Approved" targetRef="Task_Record" name="approved"/>
+    <bpmn:sequenceFlow id="V37" sourceRef="Task_Record" targetRef="End_Recorded"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Process_VisualDevelopment">
+    <bpmndi:BPMNPlane id="Plane_Process_VisualDevelopment" bpmnElement="Collaboration_Process_VisualDevelopment">
+      <bpmndi:BPMNShape id="Shape_Participant_Process_VisualDevelopment" bpmnElement="Participant_Process_VisualDevelopment" isHorizontal="true">
+        <dc:Bounds x="60" y="60" width="3530" height="860"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Author" bpmnElement="Lane_Author" isHorizontal="true">
+        <dc:Bounds x="90" y="60" width="3500" height="200"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Designer" bpmnElement="Lane_Designer" isHorizontal="true">
+        <dc:Bounds x="90" y="260" width="3500" height="400"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Panel" bpmnElement="Lane_Panel" isHorizontal="true">
+        <dc:Bounds x="90" y="660" width="3500" height="260"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Start_VisualNeeded" bpmnElement="Start_VisualNeeded">
+        <dc:Bounds x="232" y="142" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_DraftNeed" bpmnElement="Task_DraftNeed">
+        <dc:Bounds x="340" y="420" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_AcceptNeed" bpmnElement="Task_AcceptNeed">
+        <dc:Bounds x="490" y="120" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_NeedOk" bpmnElement="GW_NeedOk" isMarkerVisible="true">
+        <dc:Bounds x="675" y="135" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_NoVisual" bpmnElement="End_NoVisual">
+        <dc:Bounds x="832" y="142" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Spec" bpmnElement="Task_Spec">
+        <dc:Bounds x="790" y="420" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_SpecOk" bpmnElement="GW_SpecOk" isMarkerVisible="true">
+        <dc:Bounds x="975" y="435" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_Kind" bpmnElement="GW_Kind" isMarkerVisible="true">
+        <dc:Bounds x="1125" y="435" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Call_VisualComputed" bpmnElement="Call_VisualComputed">
+        <dc:Bounds x="1240" y="300" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Call_VisualSketch" bpmnElement="Call_VisualSketch">
+        <dc:Bounds x="1240" y="420" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Call_VisualBusiness" bpmnElement="Call_VisualBusiness">
+        <dc:Bounds x="1240" y="540" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_Drawn" bpmnElement="GW_Drawn" isMarkerVisible="true">
+        <dc:Bounds x="1425" y="435" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_GenericChecks" bpmnElement="Task_GenericChecks">
+        <dc:Bounds x="1540" y="420" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_Checks" bpmnElement="GW_Checks" isMarkerVisible="true">
+        <dc:Bounds x="1725" y="435" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Panel" bpmnElement="Task_Panel">
+        <dc:Bounds x="1840" y="750" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_Agree" bpmnElement="GW_Agree" isMarkerVisible="true">
+        <dc:Bounds x="2025" y="765" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Call_Adjudicate" bpmnElement="Call_Adjudicate">
+        <dc:Bounds x="2140" y="750" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_Route" bpmnElement="GW_Route" isMarkerVisible="true">
+        <dc:Bounds x="2325" y="765" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Caption" bpmnElement="Task_Caption">
+        <dc:Bounds x="2440" y="420" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_ColdRead" bpmnElement="Task_ColdRead">
+        <dc:Bounds x="2590" y="750" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_CaptionOk" bpmnElement="GW_CaptionOk" isMarkerVisible="true">
+        <dc:Bounds x="2775" y="765" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Choose" bpmnElement="Task_Choose">
+        <dc:Bounds x="2890" y="120" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_Approved" bpmnElement="GW_Approved" isMarkerVisible="true">
+        <dc:Bounds x="3075" y="135" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Record" bpmnElement="Task_Record">
+        <dc:Bounds x="3190" y="420" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Recorded" bpmnElement="End_Recorded">
+        <dc:Bounds x="3382" y="442" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_V01" bpmnElement="V01">
+        <di:waypoint x="250" y="178"/>
+        <di:waypoint x="250" y="460"/>
+        <di:waypoint x="340" y="460"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V02" bpmnElement="V02">
+        <di:waypoint x="400" y="420"/>
+        <di:waypoint x="400" y="160"/>
+        <di:waypoint x="490" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V03" bpmnElement="V03">
+        <di:waypoint x="610" y="160"/>
+        <di:waypoint x="675" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V04" bpmnElement="V04">
+        <di:waypoint x="725" y="160"/>
+        <di:waypoint x="832" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V05" bpmnElement="V05">
+        <di:waypoint x="700" y="185"/>
+        <di:waypoint x="700" y="230"/>
+        <di:waypoint x="400" y="230"/>
+        <di:waypoint x="400" y="420"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V06" bpmnElement="V06">
+        <di:waypoint x="700" y="185"/>
+        <di:waypoint x="700" y="460"/>
+        <di:waypoint x="790" y="460"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V07" bpmnElement="V07">
+        <di:waypoint x="910" y="460"/>
+        <di:waypoint x="975" y="460"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V08" bpmnElement="V08">
+        <di:waypoint x="1000" y="435"/>
+        <di:waypoint x="1000" y="395"/>
+        <di:waypoint x="850" y="395"/>
+        <di:waypoint x="850" y="420"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V09" bpmnElement="V09">
+        <di:waypoint x="1025" y="460"/>
+        <di:waypoint x="1125" y="460"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V10" bpmnElement="V10">
+        <di:waypoint x="1150" y="435"/>
+        <di:waypoint x="1150" y="340"/>
+        <di:waypoint x="1240" y="340"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V11" bpmnElement="V11">
+        <di:waypoint x="1175" y="460"/>
+        <di:waypoint x="1240" y="460"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V12" bpmnElement="V12">
+        <di:waypoint x="1150" y="485"/>
+        <di:waypoint x="1150" y="580"/>
+        <di:waypoint x="1240" y="580"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V13" bpmnElement="V13">
+        <di:waypoint x="1360" y="340"/>
+        <di:waypoint x="1450" y="340"/>
+        <di:waypoint x="1450" y="435"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V14" bpmnElement="V14">
+        <di:waypoint x="1360" y="460"/>
+        <di:waypoint x="1425" y="460"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V15" bpmnElement="V15">
+        <di:waypoint x="1360" y="580"/>
+        <di:waypoint x="1450" y="580"/>
+        <di:waypoint x="1450" y="485"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V16" bpmnElement="V16">
+        <di:waypoint x="1475" y="460"/>
+        <di:waypoint x="1540" y="460"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V17" bpmnElement="V17">
+        <di:waypoint x="1660" y="460"/>
+        <di:waypoint x="1725" y="460"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V18" bpmnElement="V18">
+        <di:waypoint x="1750" y="485"/>
+        <di:waypoint x="1750" y="645"/>
+        <di:waypoint x="1150" y="645"/>
+        <di:waypoint x="1150" y="485"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V19" bpmnElement="V19">
+        <di:waypoint x="1750" y="485"/>
+        <di:waypoint x="1750" y="790"/>
+        <di:waypoint x="1840" y="790"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V20" bpmnElement="V20">
+        <di:waypoint x="1960" y="790"/>
+        <di:waypoint x="2025" y="790"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V21" bpmnElement="V21">
+        <di:waypoint x="2075" y="790"/>
+        <di:waypoint x="2140" y="790"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V22" bpmnElement="V22">
+        <di:waypoint x="2050" y="765"/>
+        <di:waypoint x="2050" y="700"/>
+        <di:waypoint x="2350" y="700"/>
+        <di:waypoint x="2350" y="765"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V23" bpmnElement="V23">
+        <di:waypoint x="2260" y="790"/>
+        <di:waypoint x="2325" y="790"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V24" bpmnElement="V24">
+        <di:waypoint x="2350" y="815"/>
+        <di:waypoint x="2350" y="860"/>
+        <di:waypoint x="400" y="860"/>
+        <di:waypoint x="400" y="500"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V25" bpmnElement="V25">
+        <di:waypoint x="2350" y="815"/>
+        <di:waypoint x="2350" y="880"/>
+        <di:waypoint x="850" y="880"/>
+        <di:waypoint x="850" y="500"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V26" bpmnElement="V26">
+        <di:waypoint x="2350" y="815"/>
+        <di:waypoint x="2350" y="900"/>
+        <di:waypoint x="1150" y="900"/>
+        <di:waypoint x="1150" y="485"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V27" bpmnElement="V27">
+        <di:waypoint x="2350" y="765"/>
+        <di:waypoint x="2350" y="100"/>
+        <di:waypoint x="2950" y="100"/>
+        <di:waypoint x="2950" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V28" bpmnElement="V28">
+        <di:waypoint x="2350" y="765"/>
+        <di:waypoint x="2350" y="460"/>
+        <di:waypoint x="2440" y="460"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V29" bpmnElement="V29">
+        <di:waypoint x="2500" y="500"/>
+        <di:waypoint x="2500" y="790"/>
+        <di:waypoint x="2590" y="790"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V30" bpmnElement="V30">
+        <di:waypoint x="2710" y="790"/>
+        <di:waypoint x="2775" y="790"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V31" bpmnElement="V31">
+        <di:waypoint x="2800" y="765"/>
+        <di:waypoint x="2800" y="700"/>
+        <di:waypoint x="2500" y="700"/>
+        <di:waypoint x="2500" y="500"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V32" bpmnElement="V32">
+        <di:waypoint x="2800" y="765"/>
+        <di:waypoint x="2800" y="160"/>
+        <di:waypoint x="2890" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V33" bpmnElement="V33">
+        <di:waypoint x="3010" y="160"/>
+        <di:waypoint x="3075" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V34" bpmnElement="V34">
+        <di:waypoint x="3100" y="135"/>
+        <di:waypoint x="3100" y="75"/>
+        <di:waypoint x="400" y="75"/>
+        <di:waypoint x="400" y="420"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V35" bpmnElement="V35">
+        <di:waypoint x="3100" y="135"/>
+        <di:waypoint x="3100" y="90"/>
+        <di:waypoint x="1150" y="90"/>
+        <di:waypoint x="1150" y="435"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V36" bpmnElement="V36">
+        <di:waypoint x="3100" y="185"/>
+        <di:waypoint x="3100" y="460"/>
+        <di:waypoint x="3190" y="460"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_V37" bpmnElement="V37">
+        <di:waypoint x="3310" y="460"/>
+        <di:waypoint x="3382" y="460"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
